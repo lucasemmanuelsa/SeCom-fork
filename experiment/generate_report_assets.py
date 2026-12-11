@@ -465,7 +465,7 @@ def build_table4_efficiency(evals: Dict[str, dict], result_dir: str, tables_dir:
         headers,
         rows,
         os.path.join(tables_dir, "table4_efficiency"),
-        caption="Tabela 4: Análise de Custo Computacional e Consumo de Memória (RTX 3090 24 GB / 12 GB RAM)",
+        caption="Tabela 4: Análise de Custo Computacional e Consumo de Memória (NVIDIA RTX 3090 24 GB VRAM)",
     )
 
 
