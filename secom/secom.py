@@ -278,10 +278,33 @@ class SeCom:
         else:
             self.retriever = self.retriever.from_documents(self.memory_bank, k=topk)
 
-    def prefix_exchanges_with_idx(self, exchanges):
+    @staticmethod
+    def _condense_exchange_for_segmentation(
+        exchange: str, max_bot_chars: int = 400
+    ) -> str:
+        """Keep the full user request and a concise prefix of long bot essays so a 7B
+        segmentor clearly sees topic boundaries without drowning in multi-page replies.
+        Original untruncated turns are always preserved in the resulting segments.
+        """
+        marker = "[bot]:"
+        idx = exchange.find(marker)
+        if idx == -1:
+            return exchange[: max_bot_chars + 300]
+        human_part = exchange[:idx].strip()
+        bot_part = exchange[idx + len(marker) :].strip()
+        if len(bot_part) > max_bot_chars:
+            bot_part = bot_part[:max_bot_chars].rsplit(" ", 1)[0] + " ... [truncated]"
+        return f"{human_part}\n[bot]: {bot_part}"
+
+    def prefix_exchanges_with_idx(self, exchanges, condense_bot: bool = False):
         exchanges_str_with_idx = ""
         for i, exchange in enumerate(exchanges):
-            exchanges_str_with_idx += f"[Exchange {i}]: {exchange}\n\n"
+            shown = (
+                self._condense_exchange_for_segmentation(exchange)
+                if condense_bot
+                else exchange
+            )
+            exchanges_str_with_idx += f"[Exchange {i}]: {shown}\n\n"
         return exchanges_str_with_idx
 
     @staticmethod
@@ -331,14 +354,14 @@ class SeCom:
         total = len(exchanges)
         for d in parsed_dicts:
             try:
-                if "num_exchanges" in d:
-                    n_ex = int(d["num_exchanges"])
-                else:
+                if "start_exchange_number" in d and "end_exchange_number" in d:
                     n_ex = (
                         int(d["end_exchange_number"])
                         - int(d["start_exchange_number"])
                         + 1
                     )
+                else:
+                    n_ex = int(d["num_exchanges"])
                 if n_ex <= 0:
                     continue
                 end_idx = min(prev_idx + n_ex, total)
@@ -355,7 +378,13 @@ class SeCom:
 
         # Ensure no trailing turns are dropped if the model slightly under-counted
         if prev_idx < total:
-            segmentations.append(exchanges[prev_idx:total])
+            remaining = exchanges[prev_idx:total]
+            # Avoid creating a single giant leftover segment if many turns were missed
+            if len(remaining) > 4:
+                for i in range(0, len(remaining), 3):
+                    segmentations.append(remaining[i : i + 3])
+            else:
+                segmentations.append(remaining)
 
         return segmentations, True
 
@@ -369,14 +398,17 @@ class SeCom:
             "llm_parsed_sessions": 0,
             "fallback_sessions": 0,
         }
+        is_local = self.segment_backend == "local"
         for session_idx, exchanges in enumerate(sessions):
-            exchanges_str_with_idx = self.prefix_exchanges_with_idx(exchanges)
+            exchanges_str_with_idx = self.prefix_exchanges_with_idx(
+                exchanges, condense_bot=is_local
+            )
 
             prompt = self.segment_prompt.format(
                 text_to_be_segmented=exchanges_str_with_idx
             )
-            if self.segment_backend == "local":
-                response = self.segmentor(prompt, temperature=0.0, max_tokens=1024)
+            if is_local:
+                response = self.segmentor(prompt, temperature=0.0, max_tokens=2048)
             else:
                 response = self.segmentor(prompt, max_tokens=1024)
 

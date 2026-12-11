@@ -76,7 +76,8 @@ def main():
         action=argparse.BooleanOptionalAction,
         default=True,
     )
-    parser.add_argument("--max_model_len", type=int, default=24576)
+    parser.add_argument("--max_model_len", type=int, default=32768)
+    parser.add_argument("--batch_size", type=int, default=4)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--max_tokens", type=int, default=512)
     parser.add_argument("--seed", type=int, default=42)
@@ -88,7 +89,7 @@ def main():
         "--skip_eval",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Skip inline BERTScore evaluation so it runs in a separate process (protects 12 GB RAM).",
+        help="Skip inline BERTScore evaluation so it runs in a separate process.",
     )
     parser.add_argument(
         "--limit",
@@ -104,7 +105,8 @@ def main():
         data = data[: args.limit]
     print(
         f"[chat] conversations={len(data)}, model={args.model_name_or_path}, "
-        f"backend={args.backend}, 4bit={args.load_in_4bit}"
+        f"backend={args.backend}, 4bit={args.load_in_4bit}, "
+        f"max_model_len={args.max_model_len}, batch_size={args.batch_size}"
     )
 
     results = []
@@ -114,13 +116,16 @@ def main():
         processed_ids = {s["conversation_id"] for s in results}
 
     remaining = [s for s in data if s["conversation_id"] not in processed_ids]
+    stats_path = os.path.splitext(args.save_path)[0] + "_gen_stats.json"
+
     t0 = time.perf_counter()
     model_load_sec = 0.0
     gen_elapsed_sec = 0.0
     newly_answered_q = 0
 
     if remaining:
-        if os.path.dirname(args.model_name_or_path) == "openai":
+        is_openai = os.path.dirname(args.model_name_or_path) == "openai"
+        if is_openai:
             llm = OpenAILLM(os.path.basename(args.model_name_or_path))
         else:
             llm = LocalLLM(
@@ -131,6 +136,8 @@ def main():
                 use_chat_template=True,
             )
         model_load_sec = time.perf_counter() - t0
+        # Reserve space for prompt template, question, and generated tokens so the question is NEVER truncated
+        max_ctx_tokens = max(512, args.max_model_len - args.max_tokens - 512)
 
         t_gen = time.perf_counter()
         for idx, sample in enumerate(tqdm(remaining, desc="Generating")):
@@ -139,20 +146,18 @@ def main():
             prompts = []
             for request, context in zip(requests, retrieved_texts):
                 if context and context.strip():
+                    safe_ctx = (
+                        llm.truncate_text(context, max_ctx_tokens)
+                        if not is_openai
+                        else context
+                    )
                     prompts.append(
-                        MTBP_PROMPT.format(context=context, question=request)
+                        MTBP_PROMPT.format(context=safe_ctx, question=request)
                     )
                 else:
                     prompts.append(ZERO_HISTORY_PROMPT.format(question=request))
 
-            if args.backend == "vllm":
-                pred_answers = llm.generate_batch(
-                    prompts,
-                    temperature=args.temperature,
-                    max_tokens=args.max_tokens,
-                    seed=args.seed,
-                )
-            else:
+            if is_openai:
                 pred_answers = [
                     llm(
                         p,
@@ -160,12 +165,17 @@ def main():
                         max_tokens=args.max_tokens,
                         seed=args.seed,
                     )
-                    for p in tqdm(
-                        prompts,
-                        desc=f"Conv {sample['conversation_id']} Qs",
-                        leave=False,
-                    )
+                    for p in prompts
                 ]
+            else:
+                pred_answers = llm.generate_batch(
+                    prompts,
+                    temperature=args.temperature,
+                    max_tokens=args.max_tokens,
+                    seed=args.seed,
+                    batch_size=args.batch_size,
+                    progress_desc=f"Conv {sample['conversation_id']} Qs",
+                )
 
             newly_answered_q += len(pred_answers)
             out_sample = dict(sample)
@@ -174,33 +184,35 @@ def main():
             save_jsonl(results, args.save_path)
 
         gen_elapsed_sec = time.perf_counter() - t_gen
-    else:
-        print(f"[chat] all {len(data)} conversations already generated at {args.save_path}")
 
-    total_questions = sum(len(r.get("pred_answers", [])) for r in results)
-    gen_stats = {
-        "stage": "generate",
-        "model_name_or_path": args.model_name_or_path,
-        "backend": args.backend,
-        "load_in_4bit": args.load_in_4bit,
-        "temperature": args.temperature,
-        "max_tokens": args.max_tokens,
-        "num_conversations": len(results),
-        "total_questions": total_questions,
-        "newly_answered_questions": newly_answered_q,
-        "model_load_sec": round(model_load_sec, 2),
-        "generation_sec": round(gen_elapsed_sec, 2),
-        "avg_sec_per_question": round(
-            gen_elapsed_sec / max(1, newly_answered_q), 3
+        total_questions = sum(len(r.get("pred_answers", [])) for r in results)
+        gen_stats = {
+            "stage": "generate",
+            "model_name_or_path": args.model_name_or_path,
+            "backend": args.backend,
+            "load_in_4bit": args.load_in_4bit,
+            "max_model_len": args.max_model_len,
+            "batch_size": args.batch_size,
+            "temperature": args.temperature,
+            "max_tokens": args.max_tokens,
+            "num_conversations": len(results),
+            "total_questions": total_questions,
+            "newly_answered_questions": newly_answered_q,
+            "model_load_sec": round(model_load_sec, 2),
+            "generation_sec": round(gen_elapsed_sec, 2),
+            "avg_sec_per_question": round(
+                gen_elapsed_sec / max(1, newly_answered_q), 3
+            ),
+            "total_sec": round(time.perf_counter() - t0, 2),
+            **get_resource_usage(),
+        }
+        save_json(gen_stats, stats_path)
+        print(f"[chat] generation stats saved to {stats_path}: {gen_stats}")
+    else:
+        print(
+            f"[chat] all {len(data)} conversations already generated at {args.save_path} "
+            "(preserving existing gen_stats)."
         )
-        if newly_answered_q > 0
-        else None,
-        "total_sec": round(time.perf_counter() - t0, 2),
-        **get_resource_usage(),
-    }
-    stats_path = os.path.splitext(args.save_path)[0] + "_gen_stats.json"
-    save_json(gen_stats, stats_path)
-    print(f"[chat] generation stats saved to {stats_path}: {gen_stats}")
 
     if not args.skip_eval:
         from experiment.metrics import evaluate_match, evaluate_sim

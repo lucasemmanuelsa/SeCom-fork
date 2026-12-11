@@ -102,7 +102,7 @@ class LocalLLM:
         backend: str = "transformers",
         load_in_4bit: bool = True,
         quantization: Optional[str] = None,
-        max_model_len: int = 24576,
+        max_model_len: int = 32768,
         gpu_memory_utilization: float = 0.85,
         use_chat_template: bool = True,
     ):
@@ -135,6 +135,7 @@ class LocalLLM:
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
         self.tokenizer.padding_side = "left"
+        self.tokenizer.truncation_side = "left"
 
         # Detect whether the checkpoint already ships with a quantization_config
         # (e.g., unsloth/mistral-7b-instruct-v0.3-bnb-4bit or AWQ checkpoints).
@@ -310,6 +311,15 @@ class LocalLLM:
 
         return text
 
+    def truncate_text(self, text: str, max_tokens: int) -> str:
+        """Truncate a context string from the left (keeping most recent turns) if it exceeds max_tokens."""
+        if not text or max_tokens <= 0:
+            return text
+        ids = self.tokenizer.encode(text, add_special_tokens=False)
+        if len(ids) <= max_tokens:
+            return text
+        return self.tokenizer.decode(ids[-max_tokens:], skip_special_tokens=True)
+
     def generate_batch(
         self,
         prompts: List[str],
@@ -318,7 +328,12 @@ class LocalLLM:
         top_p: float = 1.0,
         max_tokens: int = 512,
         seed: int = 42,
+        batch_size: int = 4,
+        progress_desc: Optional[str] = None,
     ) -> List[str]:
+        if not prompts:
+            return []
+
         if self.backend == "vllm":
             from vllm import SamplingParams
 
@@ -334,17 +349,66 @@ class LocalLLM:
             outputs = self.model.generate(formatted_list, sampling_params)
             return [o.outputs[0].text.strip() for o in outputs]
 
-        return [
-            self(
-                p,
-                system_prompt=system_prompt,
-                temperature=temperature,
-                top_p=top_p,
-                max_tokens=max_tokens,
-                seed=seed,
-            )
-            for p in prompts
+        import torch
+        from tqdm import tqdm
+
+        batch_size = max(1, int(batch_size))
+        formatted_list = [
+            self._format_prompt(p, system_prompt=system_prompt) for p in prompts
         ]
+        max_input_tokens = max(512, self.max_model_len - max_tokens)
+        device = next(self.model.parameters()).device
+
+        gen_kwargs = {
+            "max_new_tokens": max_tokens,
+            "pad_token_id": self.tokenizer.pad_token_id,
+            "eos_token_id": self.tokenizer.eos_token_id,
+        }
+        if temperature and temperature > 0.0:
+            torch.manual_seed(seed)
+            gen_kwargs["do_sample"] = True
+            gen_kwargs["temperature"] = temperature
+            gen_kwargs["top_p"] = top_p
+        else:
+            gen_kwargs["do_sample"] = False
+
+        results: List[str] = []
+        pbar = (
+            tqdm(total=len(formatted_list), desc=progress_desc, leave=False)
+            if progress_desc
+            else None
+        )
+        for start in range(0, len(formatted_list), batch_size):
+            chunk = formatted_list[start : start + batch_size]
+            inputs = self.tokenizer(
+                chunk,
+                return_tensors="pt",
+                padding=True,
+                truncation=True,
+                max_length=max_input_tokens,
+                add_special_tokens=not self.use_chat_template,
+            )
+            inputs = {k: v.to(device) for k, v in inputs.items()}
+            input_len = inputs["input_ids"].shape[1]
+
+            with torch.inference_mode():
+                output_ids = self.model.generate(**inputs, **gen_kwargs)
+
+            for row in output_ids:
+                gen_ids = row[input_len:]
+                results.append(
+                    self.tokenizer.decode(gen_ids, skip_special_tokens=True).strip()
+                )
+
+            del inputs, output_ids
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            if pbar is not None:
+                pbar.update(len(chunk))
+
+        if pbar is not None:
+            pbar.close()
+        return results
 
 
 def extract_result(text, tag="tag"):

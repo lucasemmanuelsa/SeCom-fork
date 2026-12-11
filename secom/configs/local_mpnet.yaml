@@ -3,8 +3,8 @@ segmentor:
   segment_model: unsloth/mistral-7b-instruct-v0.3-bnb-4bit
   llm_backend: transformers
   load_in_4bit: true
-  max_model_len: 24576
-  prompt_path: instructions/segment_with_exchange_number.md
+  max_model_len: 32768
+  prompt_path: instructions/segment_local_mistral.md
   incremental_prompt_path: instructions/segment_incremental.md
 
 compressor:

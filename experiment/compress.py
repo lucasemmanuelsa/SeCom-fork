@@ -63,6 +63,21 @@ def main():
         f"compress_rate={args.compress_rate}"
     )
 
+    results = []
+    processed_ids = set()
+    if os.path.exists(args.save_path):
+        results = load_data(args.save_path)
+        processed_ids = {s["conversation_id"] for s in results}
+
+    remaining = [s for s in data if s["conversation_id"] not in processed_ids]
+    stats_path = os.path.splitext(args.save_path)[0] + "_stats.json"
+    if not remaining:
+        print(
+            f"[compress] all {len(data)} conversations already compressed at {args.save_path} "
+            "(preserving existing stats)."
+        )
+        return
+
     t0 = time.perf_counter()
     # Lazy-load ONLY the LLMLingua-2 compressor (skip segmentor!)
     secom = SeCom(
@@ -72,18 +87,9 @@ def main():
     )
     model_load_sec = time.perf_counter() - t0
 
-    results = []
-    processed_ids = set()
-    if os.path.exists(args.save_path):
-        results = load_data(args.save_path)
-        processed_ids = {s["conversation_id"] for s in results}
-
     t_comp = time.perf_counter()
-    for idx, sample in enumerate(tqdm(data, desc="Compressing")):
-        if sample["conversation_id"] in processed_ids:
-            print(f"[compress] conversation {sample['conversation_id']} already processed")
-            continue
-        print(f"[compress] compressing {idx}-th conversation (id={sample['conversation_id']})")
+    for idx, sample in enumerate(tqdm(remaining, desc="Compressing")):
+        print(f"[compress] compressing conversation id={sample['conversation_id']}")
         if "turns" not in sample or not sample["turns"]:
             sample["turns"] = [
                 [turn] for session in sample["sessions"] for turn in session
@@ -126,7 +132,6 @@ def main():
         "total_sec": round(time.perf_counter() - t0, 2),
         **get_resource_usage(),
     }
-    stats_path = os.path.splitext(args.save_path)[0] + "_stats.json"
     save_json(stage_stats, stats_path)
     print(f"[compress] stats saved to {stats_path}: {stage_stats}")
 

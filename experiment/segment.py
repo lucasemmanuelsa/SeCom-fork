@@ -54,6 +54,21 @@ def main():
         data = data[: args.limit]
     print(f"[segment] number of conversations: {len(data)}")
 
+    results = []
+    processed_ids = set()
+    if os.path.exists(args.save_path):
+        results = load_data(args.save_path)
+        processed_ids = {s["conversation_id"] for s in results}
+
+    remaining = [s for s in data if s["conversation_id"] not in processed_ids]
+    stats_path = os.path.splitext(args.save_path)[0] + "_stats.json"
+    if not remaining:
+        print(
+            f"[segment] all {len(data)} conversations already segmented at {args.save_path} "
+            "(preserving existing stats)."
+        )
+        return
+
     t0 = time.perf_counter()
     # Lazy-load ONLY the segmentor (skip compressor to save RAM/VRAM)
     secom = SeCom(
@@ -71,30 +86,19 @@ def main():
     secom.init_segmentor(**seg_cfg)
     model_load_sec = time.perf_counter() - t0
 
-    results = []
-    processed_ids = set()
-    if os.path.exists(args.save_path):
-        results = load_data(args.save_path)
-        processed_ids = {s["conversation_id"] for s in results}
-
     total_sessions = 0
     llm_parsed_sessions = 0
     fallback_sessions = 0
-    total_segments = 0
 
     t_seg = time.perf_counter()
-    for idx, sample in enumerate(tqdm(data, desc="Segmenting")):
-        if sample["conversation_id"] in processed_ids:
-            print(f"[segment] conversation {sample['conversation_id']} already processed")
-            continue
+    for idx, sample in enumerate(tqdm(remaining, desc="Segmenting")):
         conversation = sample["sessions"]
-        print(f"[segment] segmenting {idx}-th conversation (id={sample['conversation_id']})")
+        print(f"[segment] segmenting conversation id={sample['conversation_id']}")
         sample["segments"] = secom.segment(conversation)
         stats = secom.last_segment_stats
         total_sessions += stats["total_sessions"]
         llm_parsed_sessions += stats["llm_parsed_sessions"]
         fallback_sessions += stats["fallback_sessions"]
-        total_segments += len(sample["segments"])
 
         results.append(sample)
         save_jsonl(results, args.save_path)
@@ -121,15 +125,12 @@ def main():
         "fallback_sessions": fallback_sessions,
         "llm_parse_success_rate": round(
             100.0 * llm_parsed_sessions / max(1, total_sessions), 2
-        )
-        if total_sessions > 0
-        else None,
+        ),
         "model_load_sec": round(model_load_sec, 2),
         "processing_sec": round(seg_elapsed_sec, 2),
         "total_sec": round(time.perf_counter() - t0, 2),
         **get_resource_usage(),
     }
-    stats_path = os.path.splitext(args.save_path)[0] + "_stats.json"
     save_json(stage_stats, stats_path)
     print(f"[segment] stats saved to {stats_path}: {stage_stats}")
 

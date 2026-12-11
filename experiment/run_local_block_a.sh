@@ -51,7 +51,8 @@ LLM_BACKEND="${LLM_BACKEND:-transformers}"
 COMPRESS_RATE="${COMPRESS_RATE:-0.75}"
 MAX_TOKENS="${MAX_TOKENS:-512}"
 TEMPERATURE="${TEMPERATURE:-0.0}"
-MAX_MODEL_LEN="${MAX_MODEL_LEN:-24576}"
+MAX_MODEL_LEN="${MAX_MODEL_LEN:-32768}"
+RAG_BATCH_SIZE="${RAG_BATCH_SIZE:-4}"
 BERTSCORE_BS="${BERTSCORE_BS:-16}"
 
 export TOKENIZERS_PARALLELISM=false
@@ -73,8 +74,8 @@ mkdir -p "$RES_DIR" "$EVAL_DIR"
 echo "=================================================================="
 echo "SeCom Local Reproduction — Block A (Long-MT-Bench+)"
 echo "Mode:          $MODE (limit=$LIMIT, budget_sweep=$RUN_BUDGET)"
-echo "Model:         $MODEL_NAME (backend=$LLM_BACKEND, 4-bit)"
-echo "Compress rate: $COMPRESS_RATE"
+echo "Model:         $MODEL_NAME (backend=$LLM_BACKEND, 4-bit, ctx=$MAX_MODEL_LEN)"
+echo "Compress rate: $COMPRESS_RATE | RAG batch_size: $RAG_BATCH_SIZE"
 echo "Output dir:    $RES_DIR"
 echo "=================================================================="
 
@@ -98,6 +99,11 @@ run_experiment() {
     comp_flag="--no-use_comp_key"
   fi
 
+  local bs="$RAG_BATCH_SIZE"
+  if [[ "$granularity" == "full" ]]; then
+    bs=1
+  fi
+
   local ret_path="${RES_DIR}/retrieval/${exp_id}.jsonl"
   local ret_metrics="${RES_DIR}/retrieval/metrics/${exp_id}.json"
   local gen_path="${RES_DIR}/generation/${exp_id}.jsonl"
@@ -105,7 +111,7 @@ run_experiment() {
 
   echo ""
   echo "------------------------------------------------------------------"
-  echo "[Experiment] ${exp_id} (group=${exp_group}, ret=${retriever}, gran=${granularity}, k=${topk}, denoise=${use_comp})"
+  echo "[Experiment] ${exp_id} (group=${exp_group}, ret=${retriever}, gran=${granularity}, k=${topk}, denoise=${use_comp}, bs=${bs})"
   echo "------------------------------------------------------------------"
 
   python3 retrieve.py \
@@ -123,6 +129,7 @@ run_experiment() {
     --backend "$LLM_BACKEND" \
     --load_in_4bit \
     --max_model_len "$MAX_MODEL_LEN" \
+    --batch_size "$bs" \
     --temperature "$TEMPERATURE" \
     --max_tokens "$MAX_TOKENS" \
     --skip_eval \
