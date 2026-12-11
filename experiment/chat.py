@@ -160,7 +160,11 @@ def main():
                         max_tokens=args.max_tokens,
                         seed=args.seed,
                     )
-                    for p in prompts
+                    for p in tqdm(
+                        prompts,
+                        desc=f"Conv {sample['conversation_id']} Qs",
+                        leave=False,
+                    )
                 ]
 
             newly_answered_q += len(pred_answers)

@@ -183,6 +183,9 @@ class LocalLLM:
             else:
                 raise
 
+        if getattr(self.model, "generation_config", None) is not None:
+            self.model.generation_config.max_length = None
+
         self.model.eval()
         gc.collect()
         if torch.cuda.is_available():
