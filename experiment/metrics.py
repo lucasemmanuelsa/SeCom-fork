@@ -6,11 +6,6 @@ import string
 from collections import Counter
 from typing import List
 
-import evaluate
-import jieba
-from fuzzywuzzy import fuzz
-from rouge import Rouge
-
 
 def normalize_answer(s):
     """Lower text and remove punctuation, articles and extra whitespace."""
@@ -85,6 +80,8 @@ def retrieval_zh_score(prediction, ground_truth, **kwargs):
 
 
 def code_sim_score(prediction, ground_truth, **kwargs):
+    from fuzzywuzzy import fuzz
+
     all_lines = prediction.lstrip("\n").split("\n")
     prediction = ""
     for line in all_lines:
@@ -111,15 +108,19 @@ def classification_score(prediction, ground_truth, **kwargs):
 
 
 def rouge_score(prediction, ground_truth, **kwargs):
+    from rouge import Rouge
+
     rouge = Rouge()
     try:
         scores = rouge.get_scores([prediction], [ground_truth], avg=True)
-    except:
+    except Exception:
         return 0.0
     return scores["rouge-l"]["f"]
 
 
 def rouge_zh_score(prediction, ground_truth, **kwargs):
+    import jieba
+
     prediction = " ".join(list(jieba.cut(prediction, cut_all=False)))
     ground_truth = " ".join(list(jieba.cut(ground_truth, cut_all=False)))
     score = rouge_score(prediction, ground_truth)
@@ -147,6 +148,8 @@ def qa_f1_score(prediction, ground_truth, **kwargs):
 
 
 def qa_f1_zh_score(prediction, ground_truth, **kwargs):
+    import jieba
+
     prediction_tokens = list(jieba.cut(prediction, cut_all=False))
     ground_truth_tokens = list(jieba.cut(ground_truth, cut_all=False))
     prediction_tokens = [normalize_zh_answer(token) for token in prediction_tokens]
@@ -156,9 +159,6 @@ def qa_f1_zh_score(prediction, ground_truth, **kwargs):
     return f1_score(prediction_tokens, ground_truth_tokens)
 
 
-import regex
-
-
 def normalize_answer2(s: str) -> str:
     """Normalization from the SQuAD evaluation script.
 
@@ -166,7 +166,7 @@ def normalize_answer2(s: str) -> str:
     """
 
     def remove_articles(text):
-        return regex.sub(r"\b(a|an|the)\b", " ", text)
+        return re.sub(r"\b(a|an|the)\b", " ", text)
 
     def white_space_fix(text):
         return " ".join(text.split())
@@ -185,7 +185,10 @@ def best_subspan_em(prediction: str, ground_truths: List[str]) -> float:
     normalized_prediction = normalize_answer2(prediction)
     for ground_truth in ground_truths:
         normalized_ground_truth = normalize_answer2(ground_truth)
-        if normalized_ground_truth.lower() in normalized_prediction.lower():
+        if (
+            normalized_ground_truth
+            and normalized_ground_truth.lower() in normalized_prediction.lower()
+        ):
             return 1.0
     return 0.0
 
@@ -214,16 +217,25 @@ def evaluate_match(pred_list, gt_list, truncate_pred=True, logger=None):
         metrics["qa_f1_score"] += eval_qa_f1_score(pred, gts)
         metrics["best_subspan_em"] += best_subspan_em(pred, gts)
     # average
+    denom = max(1, len(pred_list))
     for metric_name, score in metrics.items():
-        metrics[metric_name] = score * 100 / len(pred_list)
-        # print(f"{metric_name}: {metrics[metric_name]:.3f}")
+        metrics[metric_name] = score * 100 / denom
         if logger is not None:
             logger.info(f"{metric_name}: {metrics[metric_name]:.3f}")
 
     return metrics
 
 
-def evaluate_sim(pred_list, gt_list, truncate_pred=True, truncate_gt=False):
+def evaluate_sim(
+    pred_list,
+    gt_list,
+    truncate_pred=True,
+    truncate_gt=False,
+    bertscore_batch_size=16,
+    skip_bertscore=False,
+):
+    import evaluate
+
     if truncate_pred:
         pred_list_truncated = []
         for pred in pred_list:
@@ -237,36 +249,38 @@ def evaluate_sim(pred_list, gt_list, truncate_pred=True, truncate_gt=False):
             gt_list_truncated.append(gt)
         gt_list = gt_list_truncated
 
+    # Guard against empty strings which can crash BLEU/BERTScore
+    safe_preds = [p if (p and p.strip()) else "." for p in pred_list]
+    safe_gts = [g if (g and g.strip()) else "." for g in gt_list]
+
     bleu = evaluate.load("bleu")
     rouge = evaluate.load("rouge")
-    bertscore = evaluate.load("bertscore")
-    bleu_results = bleu.compute(predictions=pred_list, references=gt_list)
-    rouge_results = rouge.compute(predictions=pred_list, references=gt_list)
-    bertscore_results = bertscore.compute(
-        predictions=pred_list, references=gt_list, lang="en"
-    )
-    p, r, f1 = [bertscore_results[k] for k in ["precision", "recall", "f1"]]
-    evs = [
-        bleu_results["bleu"],
-        *[rouge_results[k] for k in ["rouge1", "rouge2", "rougeL", "rougeLsum"]],
-        sum(p) / len(p),
-        sum(r) / len(r),
-        sum(f1) / len(f1),
-    ]
-    metrics = {}
-    for i, metric_name in enumerate(
-        [
-            "bleu",
-            "rouge1",
-            "rouge2",
-            "rougeL",
-            "rougeLsum",
-            "bertscore_precision",
-            "bertscore_recall",
-            "bertscore_f1",
-        ]
-    ):
-        metrics[metric_name] = evs[i]
-    # print(",".join([f"{ii * 100:.2f}" for ii in evs]))
+    bleu_results = bleu.compute(predictions=safe_preds, references=safe_gts)
+    rouge_results = rouge.compute(predictions=safe_preds, references=safe_gts)
 
+    if skip_bertscore:
+        bp = br = bf1 = 0.0
+    else:
+        bertscore = evaluate.load("bertscore")
+        bertscore_results = bertscore.compute(
+            predictions=safe_preds,
+            references=safe_gts,
+            lang="en",
+            batch_size=bertscore_batch_size,
+        )
+        p, r, f1 = [bertscore_results[k] for k in ["precision", "recall", "f1"]]
+        bp = sum(p) / max(1, len(p))
+        br = sum(r) / max(1, len(r))
+        bf1 = sum(f1) / max(1, len(f1))
+
+    metrics = {
+        "bleu": bleu_results["bleu"],
+        "rouge1": rouge_results["rouge1"],
+        "rouge2": rouge_results["rouge2"],
+        "rougeL": rouge_results["rougeL"],
+        "rougeLsum": rouge_results["rougeLsum"],
+        "bertscore_precision": bp,
+        "bertscore_recall": br,
+        "bertscore_f1": bf1,
+    }
     return metrics

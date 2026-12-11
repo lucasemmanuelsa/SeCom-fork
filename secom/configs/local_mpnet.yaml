@@ -1,0 +1,17 @@
+segmentor:
+  segment_backend: local
+  segment_model: unsloth/mistral-7b-instruct-v0.3-bnb-4bit
+  llm_backend: transformers
+  load_in_4bit: true
+  max_model_len: 24576
+  prompt_path: instructions/segment_with_exchange_number.md
+  incremental_prompt_path: instructions/segment_incremental.md
+
+compressor:
+  compress_model: microsoft/llmlingua-2-xlm-roberta-large-meetingbank
+  device_map: cuda
+
+retriever:
+  storage: FAISS
+  embedding_model: sentence-transformers/multi-qa-mpnet-base-dot-v1
+  device_map: cuda

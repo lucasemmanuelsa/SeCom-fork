@@ -3,16 +3,15 @@
 
 import json
 import os
+import re
 import traceback
-from typing import List
+from typing import List, Optional
 
 import tiktoken
-from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_core.documents import Document
-from llmlingua import PromptCompressor
 from omegaconf import OmegaConf
 
-from .utils import OpenAILLM, extract_result, extract_yes_no
+from .utils import LocalLLM, OpenAILLM, extract_result, extract_yes_no
 
 
 class SeCom:
@@ -28,15 +27,9 @@ class SeCom:
 
     Args:
         granularity (str, optional): The granularity to construct memory bank and perform retrieval. Default is "segment".
-        config_path (str, optional): The path to load config. Default config is "configs/mpnet.yaml"
-    Example:
-        >>> memory_manager = SeCom(granularity="segment", config_path="configs/mpnet.yaml")
-        >>> conversation_history = [["First session of a very looooooong conversation history", "The second user-bot turn of the first session"], ["Second Session ..."]]
-        >>> requests = ["A question regarding the conversation history", "Another question"]
-        >>> result = memory_manager.get_memory(request, conversation_history, compress_rate=0.9, retrieve_topk=3)
-        >>> print(result["retrieved_texts"])
-        # This will print a list of retrieved text that is relevant to the requests, with each string corresponds to a request.
-
+        config_path (str, optional): The path to load config. Default config is "configs/mpnet.yaml".
+        load_segmentor (bool, optional): Whether to eagerly initialize the segmentor. Set False in compress/retrieve stages to save RAM/VRAM.
+        load_compressor (bool, optional): Whether to eagerly initialize the compressor. Set False in segment/retrieve stages to save RAM/VRAM.
     """
 
     def __init__(
@@ -45,6 +38,8 @@ class SeCom:
         config_path: str = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "configs/mpnet.yaml"
         ),
+        load_segmentor: bool = True,
+        load_compressor: bool = True,
     ):
         self.root_dir = os.path.dirname(os.path.abspath(__file__))
         self.granularity = granularity
@@ -54,12 +49,19 @@ class SeCom:
 
         self.segments = []
         self.memory_bank = []
+        self._cached_embedding_key = None
+        self.embeddings = None
+        self.last_segment_stats = {
+            "total_sessions": 0,
+            "llm_parsed_sessions": 0,
+            "fallback_sessions": 0,
+        }
 
         self.segmentor = None
-        if "segmentor" in self.config:
+        if load_segmentor and "segmentor" in self.config:
             self.init_segmentor(**self.config.segmentor)
         self.compressor = None
-        if "compressor" in self.config:
+        if load_compressor and "compressor" in self.config:
             self.init_compressor(**self.config.compressor)
 
     def clear(
@@ -71,7 +73,7 @@ class SeCom:
         self,
         requests: List[str],
         conversation_history: List[List[str]] = [],
-        compress_rate: float = 0.9,
+        compress_rate: float = 0.75,
         retrieve_topk: int = 3,
     ):
         """
@@ -81,9 +83,8 @@ class SeCom:
             requests (List[str]): List of request strings that may need to reference the conversation history to generate responses.
             conversation_history (List[List[str]], optional): List of sessions that consists of multiple user-bot interaction turns, use to construct memory bank.
                 Default is empty, using previous memory bank.
-            new_turn（str): New user-bot interaction turn to be added to the memroy bank.
-            compress_rate (float, optional): The maximum compression rate when performing denoising. Default is 0.9.
-            retrieve_topk (float, optional): The maximum memory unit to be retrieved. Default is 3.
+            compress_rate (float, optional): The maximum compression rate when performing denoising. Default is 0.75.
+            retrieve_topk (int, optional): The maximum memory unit to be retrieved. Default is 3.
 
         Returns:
             dict: A dictionary containing:
@@ -117,7 +118,7 @@ class SeCom:
         Add the newly evolved user-bot interaction turn to the memory bank.
 
         Args:
-            new_turn（str): New user-bot interaction turn to be added to the memroy bank.
+            new_turn (str): New user-bot interaction turn to be added to the memory bank.
 
         Returns:
             update the built-in memory bank, return nothing.
@@ -134,22 +135,20 @@ class SeCom:
         elif self.granularity == "turn":
             self.memory_bank.append(
                 Document(page_content=new_turn, metadata={"content": new_turn}),
-                ids=[len(self.memory_bank) - 1],
             )
         self.update_database(replace_last)
 
     def build_memory(
         self,
         conversation_history: List[List[str]],
-        compress_rate: float = 0.9,
+        compress_rate: float = 0.75,
     ):
         """
         Build the memory bank from long-term conversation history.
 
         Args:
-            conversation_history (List[List[str]], optional): List of sessions that consists of multiple user-bot interaction turns, use to construct memory bank.
-                Default is empty, using previous memory bank.
-            compress_rate (float, optional): The maximum compression rate when performing denoising. Default is 0.9.
+            conversation_history (List[List[str]]): List of sessions that consists of multiple user-bot interaction turns, use to construct memory bank.
+            compress_rate (float, optional): The maximum compression rate when performing denoising. Default is 0.75.
 
         Returns:
             build the built-in memory bank, return nothing.
@@ -184,9 +183,33 @@ class SeCom:
                 for idx, unit in enumerate(units)
             ]
 
-    def init_segmentor(self, segment_model, prompt_path, incremental_prompt_path):
+    def init_segmentor(
+        self,
+        segment_model,
+        prompt_path,
+        incremental_prompt_path,
+        segment_backend: str = "openai",
+        llm_backend: str = "transformers",
+        load_in_4bit: bool = True,
+        quantization: Optional[str] = None,
+        max_model_len: int = 24576,
+        gpu_memory_utilization: float = 0.85,
+    ):
         self.segment_model = segment_model
-        self.segmentor = OpenAILLM(segment_model)
+        self.segment_backend = segment_backend
+        if segment_backend == "local":
+            self.segmentor = LocalLLM(
+                model_name_or_path=segment_model,
+                backend=llm_backend,
+                load_in_4bit=load_in_4bit,
+                quantization=quantization,
+                max_model_len=max_model_len,
+                gpu_memory_utilization=gpu_memory_utilization,
+                use_chat_template=True,
+            )
+        else:
+            self.segmentor = OpenAILLM(segment_model)
+
         with open(os.path.join(self.root_dir, prompt_path), "r", encoding="utf-8") as f:
             self.segment_prompt = f.read()
         with open(
@@ -194,8 +217,34 @@ class SeCom:
         ) as f:
             self.incremental_segment_prompt = f.read()
 
-    def init_compressor(self, compress_model):
-        self.compressor = PromptCompressor(compress_model, use_llmlingua2=True)
+    def init_compressor(self, compress_model, device_map: str = "cuda"):
+        import torch
+        from llmlingua import PromptCompressor
+
+        effective_device = device_map
+        if device_map == "cuda" and not torch.cuda.is_available():
+            effective_device = "cpu"
+        self.compressor = PromptCompressor(
+            compress_model,
+            use_llmlingua2=True,
+            device_map=effective_device,
+        )
+
+    def _get_embeddings(self, embedding_model: str, device_map: str = "cuda"):
+        import torch
+        from langchain_community.embeddings import HuggingFaceEmbeddings
+
+        effective_device = device_map
+        if device_map == "cuda" and not torch.cuda.is_available():
+            effective_device = "cpu"
+
+        cache_key = (embedding_model, effective_device)
+        if self.embeddings is None or self._cached_embedding_key != cache_key:
+            self.embeddings = HuggingFaceEmbeddings(
+                model_name=embedding_model, model_kwargs={"device": effective_device}
+            )
+            self._cached_embedding_key = cache_key
+        return self.embeddings
 
     def init_retriever(self, topk, storage, embedding_model="", device_map="cuda"):
         from langchain_community.retrievers import BM25Retriever
@@ -203,12 +252,10 @@ class SeCom:
 
         self.embedding_model = embedding_model
         if embedding_model:
-            self.embeddings = HuggingFaceEmbeddings(
-                model_name=embedding_model, model_kwargs={"device": device_map}
-            )
+            embeddings = self._get_embeddings(embedding_model, device_map)
             self.vector_store = (locals()[storage]).from_documents(
                 self.memory_bank,
-                self.embeddings,
+                embeddings,
                 ids=[i for i in range(len(self.memory_bank))],
             )
             self.retriever = self.vector_store.as_retriever(search_kwargs={"k": topk})
@@ -237,50 +284,121 @@ class SeCom:
             exchanges_str_with_idx += f"[Exchange {i}]: {exchange}\n\n"
         return exchanges_str_with_idx
 
+    @staticmethod
+    def _parse_segmentation_response(response: str, exchanges: List[str]):
+        """Parse segmentation output robustly for both GPT-4 and local 7B models."""
+        seg_body, extract_success = extract_result(response, "segmentation")
+        candidate_text = seg_body if extract_success else response
+
+        # Strip optional markdown code fences
+        candidate_text = re.sub(r"```(?:jsonl|json)?\s*", "", candidate_text)
+        candidate_text = candidate_text.replace("```", "").strip()
+
+        parsed_dicts = []
+        # Case 1: entire block is a valid JSON array
+        try:
+            loaded = json.loads(candidate_text)
+            if isinstance(loaded, list) and all(isinstance(x, dict) for x in loaded):
+                parsed_dicts = loaded
+        except Exception:
+            pass
+
+        # Case 2: line-by-line JSONL (or inline JSON objects)
+        if not parsed_dicts:
+            for line in candidate_text.splitlines():
+                cleaned = line.strip().strip(",")
+                if not cleaned or not cleaned.startswith("{"):
+                    # Try to find a JSON object inside the line
+                    obj_match = re.search(r"\{.*\}", cleaned)
+                    if not obj_match:
+                        continue
+                    cleaned = obj_match.group(0)
+                try:
+                    d = json.loads(cleaned)
+                    if isinstance(d, dict) and (
+                        "num_exchanges" in d
+                        or ("start_exchange_number" in d and "end_exchange_number" in d)
+                    ):
+                        parsed_dicts.append(d)
+                except Exception:
+                    continue
+
+        if not parsed_dicts:
+            return [], False
+
+        segmentations = []
+        prev_idx = 0
+        total = len(exchanges)
+        for d in parsed_dicts:
+            try:
+                if "num_exchanges" in d:
+                    n_ex = int(d["num_exchanges"])
+                else:
+                    n_ex = (
+                        int(d["end_exchange_number"])
+                        - int(d["start_exchange_number"])
+                        + 1
+                    )
+                if n_ex <= 0:
+                    continue
+                end_idx = min(prev_idx + n_ex, total)
+                if prev_idx >= total:
+                    break
+                segmentations.append(exchanges[prev_idx:end_idx])
+                prev_idx = end_idx
+            except Exception:
+                print(traceback.format_exc())
+                return [], False
+
+        if not segmentations:
+            return [], False
+
+        # Ensure no trailing turns are dropped if the model slightly under-counted
+        if prev_idx < total:
+            segmentations.append(exchanges[prev_idx:total])
+
+        return segmentations, True
+
     def segment(
         self,
         sessions,
     ):
         segments = []
+        stats = {
+            "total_sessions": len(sessions),
+            "llm_parsed_sessions": 0,
+            "fallback_sessions": 0,
+        }
         for session_idx, exchanges in enumerate(sessions):
             exchanges_str_with_idx = self.prefix_exchanges_with_idx(exchanges)
 
             prompt = self.segment_prompt.format(
                 text_to_be_segmented=exchanges_str_with_idx
             )
-            response = self.segmentor(prompt, max_tokens=1024)
-
-            seg_jsonl, extract_success = extract_result(response, "segmentation")
-            if not extract_success:
-                success = False
-                print(f"bad response: {response}")
+            if self.segment_backend == "local":
+                response = self.segmentor(prompt, temperature=0.0, max_tokens=1024)
             else:
-                success = True
-                lines = seg_jsonl.strip().split("\n")
-                num_exchanges = []
-                segmentations = []
-                prev_idx = 0
-                for line in lines:
-                    try:
-                        line_dict = json.loads(line.strip().strip(","))
-                        n_ex = int(line_dict["num_exchanges"])
-                        num_exchanges.append(n_ex)
-                        segmentations.append(exchanges[prev_idx : prev_idx + n_ex])
-                        prev_idx = prev_idx + n_ex
-                    except Exception:
-                        print(traceback.format_exc())
-                        success = False
-                        break
+                response = self.segmentor(prompt, max_tokens=1024)
+
+            segmentations, success = self._parse_segmentation_response(
+                response, exchanges
+            )
             if success:
+                stats["llm_parsed_sessions"] += 1
                 print(
                     f"{session_idx}-th session is segmented to {len(segmentations)} segments"
                 )
                 segments.extend(segmentations)
             else:
-                print(f"{session_idx}-th session not segmented")
+                stats["fallback_sessions"] += 1
+                print(
+                    f"{session_idx}-th session not segmented (using 3-turn fallback). "
+                    f"Raw response snippet: {response[:200]!r}"
+                )
                 for i in range(0, len(exchanges), 3):
                     segments.append(exchanges[i : i + 3])
 
+        self.last_segment_stats = stats
         return segments
 
     def update_segment(
@@ -311,9 +429,11 @@ class SeCom:
     def compress(
         self,
         segments,
-        compress_rate=0.9,
+        compress_rate=0.75,
     ):
-        if compress_rate < 1.0 and not self.compressor:
+        if compress_rate >= 1.0:
+            return segments
+        if not self.compressor:
             print("Compressor not initialized, reload compress_rate to 1.0")
             return segments
         comp_segments = []
@@ -333,8 +453,6 @@ class SeCom:
         requests,
     ):
         retrieved_texts = []
-        retrieved_n_exs = []
-        retrieved_n_tokens = []
         n_exchange = 0
         n_token = 0
         for q in requests:
@@ -343,6 +461,8 @@ class SeCom:
             for doc in r_docs:
                 if isinstance(doc.metadata["content"], list):
                     n_exchange += len(doc.metadata["content"])
+                else:
+                    n_exchange += 1
                 text = (
                     "\n".join(doc.metadata["content"])
                     if isinstance(doc.metadata["content"], list)
@@ -352,11 +472,9 @@ class SeCom:
                 n_token += len(self.tokenizer.encode(text))
 
             retrieved_texts.append("\n\n".join(text_list))
-            retrieved_n_exs.append(n_exchange)
-            retrieved_n_tokens.append(n_token)
 
-        n_exchange /= len(requests)
-        n_token /= len(requests)
+        n_exchange /= max(1, len(requests))
+        n_token /= max(1, len(requests))
         return retrieved_texts, n_exchange, n_token
 
     def init_retriever_external_memory(
@@ -364,24 +482,26 @@ class SeCom:
     ):
         """
         Only for step-by-step experiment.
-
         """
         from langchain_community.retrievers import BM25Retriever
         from langchain_community.vectorstores import FAISS, Chroma
 
+        effective_k = min(topk, len(memory_bank))
         self.embedding_model = embedding_model
         if embedding_model:
-            self.embeddings = HuggingFaceEmbeddings(
-                model_name=embedding_model, model_kwargs={"device": device_map}
-            )
+            embeddings = self._get_embeddings(embedding_model, device_map)
             self.vector_store = (locals()[storage]).from_documents(
                 memory_bank,
-                self.embeddings,
+                embeddings,
                 ids=[i for i in range(len(memory_bank))],
             )
-            self.retriever = self.vector_store.as_retriever(search_kwargs={"k": topk})
+            self.retriever = self.vector_store.as_retriever(
+                search_kwargs={"k": effective_k}
+            )
         else:
-            self.retriever = (locals()[storage]).from_documents(memory_bank, k=topk)
+            self.retriever = (locals()[storage]).from_documents(
+                memory_bank, k=effective_k
+            )
 
     def retrieve_external_memory(
         self,
@@ -392,7 +512,6 @@ class SeCom:
     ):
         """
         Only for step-by-step experiment.
-
         """
         if comp_memory_units:
             memory_bank = [
@@ -419,16 +538,18 @@ class SeCom:
         )
 
         retrieved_texts = []
-        retrieved_n_exs = []
-        retrieved_n_tokens = []
         n_exchange = 0
         n_token = 0
         for q in requests:
             text_list = []
             r_docs = self.retriever.invoke(q)
-            for doc in r_docs:
+            # Keep retrieved units in chronological order as specified in Section 2.1 of the paper
+            r_docs_ordered = sorted(r_docs, key=lambda d: d.metadata.get("idx", 0))
+            for doc in r_docs_ordered:
                 if isinstance(doc.metadata["content"], list):
                     n_exchange += len(doc.metadata["content"])
+                else:
+                    n_exchange += 1
                 text = (
                     "\n".join(doc.metadata["content"])
                     if isinstance(doc.metadata["content"], list)
@@ -438,9 +559,7 @@ class SeCom:
                 n_token += len(self.tokenizer.encode(text))
 
             retrieved_texts.append("\n\n".join(text_list))
-            retrieved_n_exs.append(n_exchange)
-            retrieved_n_tokens.append(n_token)
 
-        n_exchange /= len(requests)
-        n_token /= len(requests)
+        n_exchange /= max(1, len(requests))
+        n_token /= max(1, len(requests))
         return retrieved_texts, n_exchange, n_token

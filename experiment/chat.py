@@ -2,89 +2,37 @@
 # Licensed under The MIT License [see LICENSE for details]
 
 import argparse
-import json
 import os
+import sys
+import time
 
-from metrics import evaluate_match, evaluate_sim
 from tqdm import tqdm
-from utils import LocalLLM, OpenAILLM
 
-from secom import SeCom
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
-MTBP_PROMPT = """
-You are an intelligent dialog bot. You will be shown Related Evidences supporting for User Input, and Recent Dialogs between user and you. Please read, memorize, and understand given materials, then generate one concise, coherent and helpful response.
+from experiment.utils import (
+    LocalLLM,
+    OpenAILLM,
+    get_resource_usage,
+    load_data,
+    save_json,
+    save_jsonl,
+)
+
+MTBP_PROMPT = """You are an intelligent dialog bot. You will be shown Related Evidences supporting for User Input, and Recent Dialogs between user and you. Please read, memorize, and understand given materials, then generate one concise, coherent and helpful response.
 
 {context}
 
-Question: {question}
-"""
+Question: {question}"""
 
-parser = argparse.ArgumentParser(description="long-term conversation evaluation")
-parser.add_argument(
-    "--load_path", default="result/mtbp/retrieval/mpnet/segment-k1_mtbp.jsonl"
-)
-parser.add_argument(
-    "--model_name_or_path", type=str, default="mistralai/Mistral-7B-Instruct-v0.3"
-)
-parser.add_argument(
-    "--save_path", default="result/mtbp/retrieval/mpnet/mistral/answer-k1_mtbp.jsonl"
-)
-args = parser.parse_args()
-os.makedirs(os.path.dirname(args.save_path), exist_ok=True)
+ZERO_HISTORY_PROMPT = """You are an intelligent dialog bot. Please generate one concise, coherent and helpful response to the following user question.
+
+Question: {question}"""
 
 
-def load_data(load_path):
-    if os.path.splitext(os.path.basename(load_path))[1] == ".jsonl":
-        data = []
-        with open(load_path, "r") as f:
-            for line in f.readlines():
-                data.append(json.loads(line.strip()))
-    elif os.path.splitext(os.path.basename(load_path))[1] == ".json":
-        data = json.load(open(load_path))
-        if isinstance(data, dict):
-            data = list(data.values())
-    else:
-        raise NotImplementedError()
-    return data
-
-
-data = load_data(args.load_path)
-print(f"number of data: {len(data)}")
-
-if os.path.dirname(args.model_name_or_path) == "openai":
-    llm = OpenAILLM(os.path.basename(args.model_name_or_path))
-else:
-    llm = LocalLLM(args.model_name_or_path)
-
-results = []
-processed_ids = set()
-if os.path.exists(args.save_path):
-    with open(args.save_path, "r") as f:
-        for line in f.readlines():
-            sample = json.loads(line.strip())
-            results.append(sample)
-    for sample in results:
-        processed_ids.add(sample["conversation_id"])
-
-for idx, sample in enumerate(tqdm(data)):
-    if sample["conversation_id"] in processed_ids:
-        print(f"{sample['conversation_id']} is processed")
-        continue
-    print(f"answering {idx}-th conversation")
-    requests = sample["questions"]
-    retrieved_texts = sample["retrieved_texts"]
-    pred_answers = []
-    for request, context in zip(requests, retrieved_texts):
-        prompt = MTBP_PROMPT.format(context=context, question=request)
-        response = llm(prompt)
-        pred_answers.append(response)
-    sample["pred_answers"] = pred_answers
-    results.append(sample)
-    with open(args.save_path, "w", encoding="utf-8") as f:
-        f.writelines([json.dumps(_, ensure_ascii=False) + "\n" for _ in results])
-
-
-def get_answer(ans):
+def get_answer(ans: str) -> str:
     strip_word_list = [
         "\nDialogs:",
         "\n[bot]:",
@@ -95,35 +43,183 @@ def get_answer(ans):
     ]
     cut_word_list = ["\n[human]:", "\nQuestion:", "\nQ:"]
 
+    ans = str(ans)
     for strip_word in strip_word_list:
         ans = ans.strip(strip_word)
     for cut_word in cut_word_list:
         if cut_word in ans:
             ans = ans.split(cut_word)[0]
-    return ans
+    return ans.strip()
 
 
-pred_all = []
-for res in results:
-    for ans in res["pred_answers"]:
-        ans = get_answer(ans)
-        pred_all.append(ans)
-answer_all = []
-for res in results:
-    for i, ans in enumerate(res["answers"]):
-        res["answers"][i] = str(ans).strip("\n").strip("Answer:")
-    answer_all.extend(res["answers"])
+def main():
+    parser = argparse.ArgumentParser(
+        description="Long-term conversation response generation (100% local quantized Mistral-7B)."
+    )
+    parser.add_argument(
+        "--load_path",
+        default="result/mtbp/retrieval/mpnet/segment-k1-denoise_mtbp.jsonl",
+    )
+    parser.add_argument(
+        "--model_name_or_path",
+        type=str,
+        default="unsloth/mistral-7b-instruct-v0.3-bnb-4bit",
+    )
+    parser.add_argument(
+        "--backend",
+        type=str,
+        default="transformers",
+        choices=["transformers", "vllm"],
+    )
+    parser.add_argument(
+        "--load_in_4bit",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+    parser.add_argument("--max_model_len", type=int, default=24576)
+    parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--max_tokens", type=int, default=512)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--save_path",
+        default="result/mtbp/generation/mpnet/segment-k1-denoise_mtbp.jsonl",
+    )
+    parser.add_argument(
+        "--skip_eval",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Skip inline BERTScore evaluation so it runs in a separate process (protects 12 GB RAM).",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=0,
+        help="Process only the first N conversations (0 = all).",
+    )
+    args = parser.parse_args()
 
-metrics = evaluate_sim(pred_all, answer_all, truncate_pred=False)
-metrics.update(evaluate_match(pred_all, answer_all, truncate_pred=False))
-print(metrics)
-metrics_dir = os.path.join(os.path.dirname(args.save_path), "metrics")
-os.makedirs(metrics_dir, exist_ok=True)
-with open(
-    os.path.join(
-        metrics_dir, os.path.basename(args.save_path).replace("answer", "metrics")
-    ),
-    "w",
-    encoding="utf-8",
-) as f:
-    json.dump(metrics, f)
+    os.makedirs(os.path.dirname(args.save_path) or ".", exist_ok=True)
+    data = load_data(args.load_path)
+    if args.limit > 0:
+        data = data[: args.limit]
+    print(
+        f"[chat] conversations={len(data)}, model={args.model_name_or_path}, "
+        f"backend={args.backend}, 4bit={args.load_in_4bit}"
+    )
+
+    results = []
+    processed_ids = set()
+    if os.path.exists(args.save_path):
+        results = load_data(args.save_path)
+        processed_ids = {s["conversation_id"] for s in results}
+
+    remaining = [s for s in data if s["conversation_id"] not in processed_ids]
+    t0 = time.perf_counter()
+    model_load_sec = 0.0
+    gen_elapsed_sec = 0.0
+    newly_answered_q = 0
+
+    if remaining:
+        if os.path.dirname(args.model_name_or_path) == "openai":
+            llm = OpenAILLM(os.path.basename(args.model_name_or_path))
+        else:
+            llm = LocalLLM(
+                model_name_or_path=args.model_name_or_path,
+                backend=args.backend,
+                load_in_4bit=args.load_in_4bit,
+                max_model_len=args.max_model_len,
+                use_chat_template=True,
+            )
+        model_load_sec = time.perf_counter() - t0
+
+        t_gen = time.perf_counter()
+        for idx, sample in enumerate(tqdm(remaining, desc="Generating")):
+            requests = sample["questions"]
+            retrieved_texts = sample["retrieved_texts"]
+            prompts = []
+            for request, context in zip(requests, retrieved_texts):
+                if context and context.strip():
+                    prompts.append(
+                        MTBP_PROMPT.format(context=context, question=request)
+                    )
+                else:
+                    prompts.append(ZERO_HISTORY_PROMPT.format(question=request))
+
+            if args.backend == "vllm":
+                pred_answers = llm.generate_batch(
+                    prompts,
+                    temperature=args.temperature,
+                    max_tokens=args.max_tokens,
+                    seed=args.seed,
+                )
+            else:
+                pred_answers = [
+                    llm(
+                        p,
+                        temperature=args.temperature,
+                        max_tokens=args.max_tokens,
+                        seed=args.seed,
+                    )
+                    for p in prompts
+                ]
+
+            newly_answered_q += len(pred_answers)
+            out_sample = dict(sample)
+            out_sample["pred_answers"] = pred_answers
+            results.append(out_sample)
+            save_jsonl(results, args.save_path)
+
+        gen_elapsed_sec = time.perf_counter() - t_gen
+    else:
+        print(f"[chat] all {len(data)} conversations already generated at {args.save_path}")
+
+    total_questions = sum(len(r.get("pred_answers", [])) for r in results)
+    gen_stats = {
+        "stage": "generate",
+        "model_name_or_path": args.model_name_or_path,
+        "backend": args.backend,
+        "load_in_4bit": args.load_in_4bit,
+        "temperature": args.temperature,
+        "max_tokens": args.max_tokens,
+        "num_conversations": len(results),
+        "total_questions": total_questions,
+        "newly_answered_questions": newly_answered_q,
+        "model_load_sec": round(model_load_sec, 2),
+        "generation_sec": round(gen_elapsed_sec, 2),
+        "avg_sec_per_question": round(
+            gen_elapsed_sec / max(1, newly_answered_q), 3
+        )
+        if newly_answered_q > 0
+        else None,
+        "total_sec": round(time.perf_counter() - t0, 2),
+        **get_resource_usage(),
+    }
+    stats_path = os.path.splitext(args.save_path)[0] + "_gen_stats.json"
+    save_json(gen_stats, stats_path)
+    print(f"[chat] generation stats saved to {stats_path}: {gen_stats}")
+
+    if not args.skip_eval:
+        from experiment.metrics import evaluate_match, evaluate_sim
+
+        pred_all = [get_answer(a) for r in results for a in r["pred_answers"]]
+        answer_all = [
+            str(a).strip("\n").strip("Answer:").strip()
+            for r in results
+            for a in r["answers"]
+        ]
+        metrics = evaluate_sim(pred_all, answer_all, truncate_pred=False)
+        metrics.update(evaluate_match(pred_all, answer_all, truncate_pred=False))
+        print(metrics)
+        metrics_dir = os.path.join(os.path.dirname(args.save_path) or ".", "metrics")
+        os.makedirs(metrics_dir, exist_ok=True)
+        save_json(
+            metrics,
+            os.path.join(
+                metrics_dir,
+                os.path.splitext(os.path.basename(args.save_path))[0] + ".json",
+            ),
+        )
+
+
+if __name__ == "__main__":
+    main()
