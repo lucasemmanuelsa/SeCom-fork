@@ -1,339 +1,259 @@
-\documentclass[9pt,twocolumn,a4paper]{extarticle}
+\documentclass[10pt,a4paper]{article}
 
-% --- Encoding, language, and typography (ACM two-column aesthetic) ---
+% --- Codificação, idioma e tipografia no padrão SBC (coluna única, Times) ---
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage[brazil]{babel}
 \usepackage{mathptmx}
-\usepackage[scaled=0.90]{helvet}
-\usepackage{courier}
 \usepackage{microtype}
 
-% --- Page geometry (ACM SIGCONF proportions on A4) ---
+% --- Geometria SBC (coluna única A4, equilibrada para 4 páginas bem preenchidas) ---
 \usepackage[
-  top=1.75cm,
-  bottom=1.85cm,
-  left=1.60cm,
-  right=1.60cm,
-  columnsep=0.62cm
+  top=2.15cm,
+  bottom=2.00cm,
+  left=2.45cm,
+  right=2.45cm
 ]{geometry}
 
-% --- Tables, figures, math, links, and formatting ---
+% --- Tabelas, figuras, links e formatação ---
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{multirow}
-\usepackage{amsmath}
-\usepackage{amssymb}
+\usepackage{array}
 \usepackage{xcolor}
 \usepackage{caption}
 \usepackage{titlesec}
 \usepackage{enumitem}
-\usepackage{fancyhdr}
-\usepackage{balance}
+\usepackage{indentfirst}
 \usepackage[hyphens]{url}
-\usepackage[hidelinks]{hyperref}
-\urlstyle{tt}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black,citecolor=black]{hyperref}
 
-% --- Clean ACM-style headers & captions ---
-\definecolor{acmblue}{RGB}{32, 74, 135}
-\captionsetup{
-  font=small,
-  labelfont={bf,sf},
-  textfont=rm,
-  skip=4pt
-}
-\titleformat{\section}{\large\bfseries\sffamily\color{black}}{\thesection}{0.6em}{}
-\titleformat{\subsection}{\normalsize\bfseries\sffamily\color{black}}{\thesubsection}{0.5em}{}
+% --- Controle de espaçamento e posicionamento de figuras/tabelas ---
+\setlength{\parindent}{1.20cm}
+\setlength{\parskip}{2.5pt}
+\linespread{1.05}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.80}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.45em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.45em}{}
 \titlespacing*{\section}{0pt}{8pt plus 2pt minus 1pt}{3pt plus 1pt}
-\titlespacing*{\subsection}{0pt}{6pt plus 2pt minus 1pt}{2pt plus 1pt}
-\setlist[itemize]{leftmargin=1.15em, itemsep=1.5pt, topsep=2.5pt, parsep=0pt}
-\setlist[enumerate]{leftmargin=1.35em, itemsep=1.5pt, topsep=2.5pt, parsep=0pt}
+\titlespacing*{\subsection}{0pt}{5pt plus 1.5pt minus 1pt}{2pt plus 0.5pt}
 
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{\footnotesize\sffamily\color{gray} Reprodução Local e Análise Crítica do SeCom}
-\fancyhead[R]{\footnotesize\sffamily\color{gray} Recuperação de Informação -- Pós-Graduação}
-\fancyfoot[C]{\footnotesize\thepage}
-\renewcommand{\headrulewidth}{0.3pt}
-\renewcommand{\footrulewidth}{0pt}
-
-% --- Compact title block in ACM style ---
-\makeatletter
-\renewcommand{\maketitle}{%
-  \twocolumn[%
-    \begin{@twocolumnfalse}
-      \begin{center}
-        {\LARGE\bfseries\sffamily \@title \par}
-        \vspace{8pt}
-        {\large\bfseries Lucas Emmanuel de Sousa Alves \par}
-        \vspace{2pt}
-        {\normalsize Disciplina: Recuperação de Informação -- Pós-Graduação \par}
-        {\small\texttt{Repositório da Reprodução: github.com/lucasemmanuelsa/SeCom-fork (branch repro/local-block-a)} \par}
-      \end{center}
-      \vspace{6pt}
-      \noindent\rule{\textwidth}{0.6pt}
-      \vspace{4pt}
-    \end{@twocolumnfalse}
-  ]
+\captionsetup{
+  font=footnotesize,
+  labelfont=bf,
+  textfont=rm,
+  justification=centering,
+  skip=3pt
 }
-\makeatother
+\setlist[itemize]{leftmargin=1.4em, itemsep=1.2pt, topsep=2pt, parsep=0pt}
+\setlist[enumerate]{leftmargin=1.5em, itemsep=1.2pt, topsep=2pt, parsep=0pt}
 
-\title{Reprodução Local e Análise Crítica do SeCom: Granularidade de Memória e Denoising por Compressão sob Modelos Quantizados em Recuperação Conversacional de Longo Prazo}
+\pagestyle{plain}
 
 \begin{document}
-\maketitle
-\thispagestyle{plain}
 
 % ==============================================================================
-% RESUMO / ABSTRACT
+% CABEÇALHO NO PADRÃO SBC (SEM RESUMO, CONFORME SOLICITADO)
 % ==============================================================================
-\begin{abstract}
-\noindent Sistemas conversacionais baseados em Grandes Modelos de Linguagem (LLMs) enfrentam severas limitações ao lidar com históricos multissessão extensos. O artigo \textit{SeCom} (ICLR 2025) propõe construir bancos de memória em granularidade de \textit{segmentos tópicos} e aplicar compressão de \textit{prompt} (\texttt{LLMLingua-2}) como mecanismo de \textit{denoising} pré-recuperação. Contudo, a avaliação original depende fortemente de modelos proprietários pagos (\texttt{GPT-4}, \texttt{GPT-3.5-Turbo} e a métrica \texttt{GPT4Score}). Este trabalho apresenta uma reprodução \textbf{100\% local e de custo zero} do \textit{SeCom} sobre o \textit{benchmark} \texttt{Long-MT-Bench+} (11 conversas longas, 288 perguntas), substituindo toda a pilha comercial por \texttt{Mistral-7B-Instruct-v0.3} quantizado em 4 bits (NF4), executada em uma única GPU \texttt{NVIDIA RTX 3090} (24\,GB VRAM), utilizando exclusivamente métricas locais (\texttt{BLEU}, \texttt{ROUGE-1/2/L}, \texttt{BERTScore}, \texttt{QA-F1} e \texttt{Subspan EM}). Nossos resultados validam a fidelidade do \textit{pipeline} nos \textit{baselines} (com \texttt{\#Tokens} idênticos ao artigo original) e confirmam robustamente que a recuperação granular supera o histórico completo (\texttt{Full History}): \texttt{SeCom (MPNet)} alcança +4{,}05 pontos de \texttt{ROUGE-L} (\texttt{28{,}05} vs.\ \texttt{24{,}00}) com apenas \textbf{4{,}8\% dos tokens} e \textbf{3{,}3$\times$ menor latência}. Entretanto, a reprodução revela duas nuances críticas sob modelos locais: (i) a sensibilidade do \textit{SeCom} à qualidade do segmentador faz com que \texttt{Turn-Level} iguale ou supere ligeiramente \texttt{SeCom (Mistral-7B 4-bit)} em métricas lexicais; e (ii) a compressão de 25\% (\texttt{rate=0.75}) beneficia unidades longas e ruidosas (\texttt{Session-Level + MPNet}, +0{,}25 \texttt{ROUGE-L}), mas reduz levemente o desempenho em unidades curtas e tecnicamente densas, sobretudo com \texttt{BM25}.
+\begin{center}
+  {\Large\bfseries A Superioridade do \textsc{SeCom} se Mantém em Ambiente 100\% Aberto?\\[2pt]
+  Uma Reprodução Local de Memória Conversacional em Longo Prazo\par}
+  \vspace{6pt}
+  {\normalsize\bfseries Lucas Emmanuel de Sousa Alves\par}
+  \vspace{1pt}
+  {\small Disciplina: Recuperação de Informação -- Pós-Graduação\par}
+  {\small Repositório da Reprodução: \url{https://github.com/lucasemmanuelsa/SeCom-fork} (branch \texttt{repro/local-block-a})\par}
+\end{center}
 
-\vspace{4pt}
-\noindent\textbf{Palavras-chave:} Recuperação de Informação Conversacional, RAG, Granularidade de Memória, Compressão de Prompt, Reprodutibilidade, LLMs Quantizados.
-\end{abstract}
-
-% ==============================================================================
-% 1. INTRODUÇÃO
-% ==============================================================================
-\section{Introdução}
-
-A adoção de Grandes Modelos de Linguagem (LLMs) como agentes conversacionais personalizados deslocou o foco de diálogos curtos de domínio restrito para interações de longo prazo distribuídas por múltiplas sessões e tópicos heterogêneos~\cite{maharana2024locomo,pan2025secom}. Embora modelos recentes ofereçam janelas de contexto extensas (32K ou mais tokens), concatenar todo o histórico conversacional (\textit{Full History}) eleva substancialmente o custo computacional e degrada a qualidade das respostas devido à presença de informações irrelevantes que distraem os mecanismos de atenção~\cite{pan2025secom}.
-
-Sob o paradigma de Geração Aumentada por Recuperação (RAG)~\cite{lewis2020rag}, a forma como o histórico é particionado em unidades indexáveis — a \textbf{granularidade de memória} — torna-se uma decisão central de Recuperação de Informação (RI). Em \textit{SeCom: On Memory Construction and Retrieval for Personalized Conversational Agents} (ICLR 2025), Pan et al.~\cite{pan2025secom} formulam duas descobertas fundamentais: (1)~unidades em nível de turno (\textit{Turn-Level}) fragmentam o contexto semântico, enquanto unidades em nível de sessão (\textit{Session-Level}) agregam múltiplos tópicos ruidosos; logo, particionar conversas em \textit{segmentos tópicos coerentes} oferece melhor equilíbrio; e (2)~a redundância intrínseca da linguagem natural atua como ruído para os recuperadores, podendo ser mitigada antes da indexação por compressão de \textit{prompt} via \texttt{LLMLingua-2}~\cite{pan2024llmlingua2}.
-
-Apesar da relevância dessas contribuições, o protocolo experimental principal do artigo original depende intensivamente de APIs proprietárias pagas: \texttt{GPT-4} para segmentação, \texttt{GPT-3.5-Turbo} para geração e \texttt{GPT-4-0125} como juiz automático (\texttt{GPT4Score} e comparações pareadas). Essa dependência impõe barreiras financeiras, opacidade por deriva de versão das APIs e dificuldades de replicação em laboratórios acadêmicos.
-
-Neste relatório, conduzimos uma \textbf{reprodução 100\% local, aberta e de custo zero} do \textit{SeCom}, restringindo-nos exclusivamente aos modelos locais adotados pelos autores (\texttt{Mistral-7B-Instruct-v0.3}~\cite{jiang2023mistral}, \texttt{LLMLingua-2}~\cite{pan2024llmlingua2}, \texttt{BM25}~\cite{robertson2009bm25} e \texttt{MPNet}~\cite{song2020mpnet}) e eliminando a métrica proprietária \texttt{GPT4Score}. Nosso objetivo é responder a três questões de pesquisa:
-\begin{enumerate}
-  \item \textbf{QP1 (Fidelidade):} Os resultados de recuperação e geração do \textit{SeCom} com \texttt{Mistral-7B} (Tabela~3 do artigo original) se reproduzem sob quantização em 4 bits e segmentação totalmente local?
-  \item \textbf{QP2 (Ablação de Denoising):} O ganho atribuído ao \textit{denoising} via \texttt{LLMLingua-2} (\texttt{rate=0.75}) se sustenta em métricas automáticas locais (\texttt{BLEU}, \texttt{ROUGE}, \texttt{BERTScore}, \texttt{QA-F1}) sobre \texttt{BM25} e \texttt{MPNet}?
-  \item \textbf{QP3 (Eficiência Local):} Qual é o compromisso real entre qualidade, volume de tokens, latência e consumo de RAM/VRAM em uma única GPU \texttt{NVIDIA RTX 3090}?
-\end{enumerate}
+\vspace{2pt}
 
 % ==============================================================================
-% 2. METODOLOGIA E ADAPTAÇÕES
+% 1. INTRODUÇÃO E OBJETIVO
 % ==============================================================================
-\section{Metodologia, Recorte e Adaptações}
+\section{Introdução e Objetivo}
 
-\subsection{Recorte do Benchmark e Protocolo}
-Concentramos a reprodução no \textit{benchmark} \texttt{Long-MT-Bench+} (\nolinkurl{panzs19/Long-MT-Bench-Plus})~\cite{pan2025secom}, construído pela fusão de cinco sessões consecutivas do \textit{MT-Bench+}~\cite{lu2023memochat}. O conjunto de teste possui \textbf{11 conversas longas}, totalizando 54 sessões, média de \textbf{65{,}45 turnos} e \textbf{19.288 tokens} por conversa, avaliadas em \textbf{288 perguntas} de longo alcance.
+Assistentes virtuais baseados em grandes modelos de linguagem costumam perder qualidade em conversas muito longas, com dezenas de interações e assuntos variados. Enviar todo o histórico da conversa a cada nova pergunta aumenta bastante o custo de processamento e insere trechos irrelevantes que atrapalham o modelo. Por isso, a abordagem padrão em Recuperação de Informação conversacional consiste em guardar o histórico em um banco de memória e recuperar apenas as partes mais relacionadas à pergunta atual.
 
-A escolha desse recorte possui justificativa metodológica direta: no artigo original, a \textbf{Tabela~3} — único experimento principal com gerador local (\texttt{Mistral-7B-Instruct-v0.3}) — é avaliada exclusivamente sobre \texttt{Long-MT-Bench+}. Assim, delimitar o escopo a esse \textit{benchmark} permite comparação numérica direta contra os valores publicados, evitando o custo computacional proibitivo de rodar dezenas de configurações adicionais no \texttt{LOCOMO}~\cite{maharana2024locomo}. Em conformidade com a Tabela~3 original, fixamos o orçamento de contexto recuperado em $\approx 1\text{K}$ tokens: $k=1$ para \texttt{SeCom} (\textit{Segment-Level}), $k=1$ para \texttt{Session-Level} e $k=3$ para \texttt{Turn-Level}, acrescidos dos limites inferior (\texttt{Zero History}) e superior de contexto (\texttt{Full History}).
+O artigo \textit{SeCom: On Memory Construction and Retrieval for Personalized Conversational Agents} (Pan et al., ICLR 2025) analisa justamente em qual tamanho — ou \textit{granularidade} — essa memória deve ser dividida. Os autores mostram que guardar cada troca isolada (\textit{Nível de Turno}) fragmenta demais o contexto, enquanto guardar sessões inteiras (\textit{Nível de Sessão}) mistura tópicos irrelevantes. Para resolver esse problema, o artigo propõe o método \textsc{SeCom}, baseado em dois mecanismos: (1)~dividir automaticamente as conversas em \textbf{segmentos coerentes por tópico} antes de armazená-las; e (2)~aplicar um compressor de texto (\textit{LLMLingua-2}) para eliminar palavras redundantes antes da busca, reduzindo o ruído na recuperação.
 
-\subsection{Pilha 100\% Local e Métricas de Avaliação}
-Eliminamos integralmente dependências comerciais (\texttt{OpenAI API}, \texttt{GPT-4}, \texttt{GPT-3.5-Turbo} e \texttt{GPT4Score}):
+Contudo, quase todos os experimentos do artigo original dependem de modelos comerciais pagos da OpenAI: o GPT-4 segmenta as conversas, o GPT-3.5-Turbo gera a maioria das respostas e o GPT-4 também é utilizado como avaliador automático de qualidade. Essa dependência dificulta a reprodução em ambientes acadêmicos sem verba para APIs.
+
+\textbf{Objetivo:} este trabalho tem como objetivo \textbf{verificar se a superioridade do \textsc{SeCom} em relação às outras estratégias de granularidade de memória se mantém quando utilizamos exclusivamente modelos e ferramentas abertas (\textit{open-source}) tanto como segmentador de conversas quanto como gerador de respostas}, eliminando todos os modelos e métricas pagos, em uma máquina local de laboratório.
+
+% ==============================================================================
+% 2. AMBIENTE, CONFIGURAÇÃO E METODOLOGIA
+% ==============================================================================
+\section{Ambiente, Configuração e Metodologia de Execução}
+
+\subsection{Ambiente Computacional, Dados e Modelos Utilizados}
+
+Os experimentos foram executados localmente em uma estação Linux equipada com uma placa de vídeo \textbf{NVIDIA GeForce RTX 3090 (24\,GB de memória de vídeo)}, 23\,GB de RAM e armazenamento SSD. Utilizamos o conjunto de dados \textbf{\textit{Long-MT-Bench+}}, publicado pelos autores do artigo, composto por \textbf{11 conversas longas} (54 sessões, média de 65{,}5 turnos e cerca de 19{,}3 mil tokens por conversa) e \textbf{288 perguntas} de longo alcance. Optamos por focar nessa base porque ela é exatamente a utilizada pelos autores na \textbf{Tabela~3} do artigo original — o único experimento principal do artigo com gerador de respostas aberto (Mistral-7B) —, permitindo comparação direta.
+
+Para manter a reprodução 100\% gratuita e reprodutível, empregamos apenas componentes abertos:
 \begin{itemize}
-  \item \textbf{Segmentador e Gerador:} \nolinkurl{unsloth/mistral-7b-instruct-v0.3-bnb-4bit} (pesos \texttt{Mistral-7B-Instruct-v0.3} pré-quantizados em 4 bits NF4~\cite{dettmers2023qlora}, cômputo \texttt{bfloat16}, atenção \texttt{SDPA}, janela nativa de 32.768 tokens, \texttt{temperature=0.0} determinística, \texttt{max\_new\_tokens=512}).
-  \item \textbf{Compressor (Denoising):} \nolinkurl{microsoft/llmlingua-2-xlm-roberta-large-meetingbank} com taxa-alvo \texttt{compress\_rate=0.75} (idêntica à Seção~3 e Tabela~2 do artigo original; taxa realizada de \texttt{0{,}7525} sobre segmentos).
-  \item \textbf{Recuperadores:} \texttt{BM25} (\texttt{rank\_bm25}, lexical) e \texttt{MPNet} (\nolinkurl{sentence-transformers/multi-qa-mpnet-base-dot-v1} indexado via \texttt{FAISS-CPU}~\cite{johnson2019faiss}, denso).
-  \item \textbf{Métricas Locais:} \texttt{BLEU}~\cite{papineni2002bleu}, \texttt{ROUGE-1/2/L}~\cite{lin2004rouge}, \texttt{BERTScore F1}~\cite{zhang2020bertscore} (\texttt{roberta-large} local), \texttt{QA-F1}, \texttt{Subspan EM}, tamanho de contexto (\texttt{\#Turns}, \texttt{\#Tokens}), latência (\texttt{s/pergunta}) e picos de RAM e VRAM.
+  \item \textbf{Segmentação e Geração de Respostas:} \textit{Mistral-7B-Instruct-v0.3} em versão compactada de 4 bits (quantização), com janela de leitura de até 32 mil tokens, geração determinística (temperatura igual a zero) e limite de até 512 tokens por resposta.
+  \item \textbf{Compressão para Remoção de Ruído:} \textit{LLMLingua-2} (baseado em XLM-RoBERTa-Large), configurado com taxa de compressão de \textbf{75\%} (removendo cerca de 25\% do texto redundante antes da busca, exatamente como descrito no artigo; a taxa efetivamente obtida nos segmentos foi de 75{,}25\%).
+  \item \textbf{Recuperadores:} \textbf{BM25} (busca lexical por palavras-chave) e \textbf{MPNet} (busca semântica por significado com índice FAISS).
+  \item \textbf{Orçamento de Contexto e Métricas:} seguindo o artigo, recuperamos cerca de 1.000 tokens por pergunta (\textbf{1 segmento} no \textsc{SeCom}, \textbf{1 sessão} no Nível de Sessão e \textbf{3 turnos} no Nível de Turno). Sem o avaliador pago em GPT-4, adotamos somente as métricas automáticas abertas do artigo: \textbf{BLEU} e \textbf{ROUGE} (semelhança lexical com a resposta esperada) e \textbf{BERTScore} (semelhança semântica), além de turnos, tokens e tempo médio.
 \end{itemize}
 
-\subsection{Auditoria do Código Oficial e Correções de Engenharia}
-Uma contribuição prática relevante deste estudo foi auditar o repositório oficial \texttt{microsoft/SeCom}. Identificamos entraves que impediam a reprodução local direta e implementamos correções na \textit{branch} \texttt{repro/local-block-a}:
+\textbf{Experimento Principal e Ablação:} a \textbf{experimentação principal} compara as três estratégias de granularidade (\textbf{Nível de Turno}, \textbf{Nível de Sessão} e \textbf{\textsc{SeCom}}) com os recuperadores BM25 e MPNet, além das referências \textbf{Sem Histórico} e \textbf{Histórico Completo} (8 configurações, espelhando a Tabela~3 do artigo, porém usando o Mistral-7B aberto também na segmentação). Como experimento complementar, conduzimos o \textbf{estudo de ablação} (mais 6 configurações repetindo a busca \textit{sem} compressão, espelhando a Tabela~2 do artigo), totalizando 14 execuções completas sobre as 288 perguntas.
+
+\subsection{Mudanças Simples Realizadas no Código Oficial}
+
+Utilizamos o repositório oficial dos autores como base e disponibilizamos a versão adaptada em \url{https://github.com/lucasemmanuelsa/SeCom-fork} (branch \texttt{repro/local-block-a}). Foram feitas apenas quatro adaptações simples:
 \begin{enumerate}
-  \item \textbf{Desacoplamento de API e \textit{Lazy-Loading}:} o método \texttt{SeCom.init\_segmentor} instanciava \texttt{OpenAILLM} de forma fixa e inicializava simultaneamente segmentador e compressor em todas as etapas. Refatoramos a classe para carregamento sob demanda e execução em \textbf{processos isolados por estágio} (\texttt{segment} $\to$ \texttt{compress} $\to$ \texttt{retrieve} $\to$ \texttt{chat} $\to$ \texttt{evaluate\_run}), garantindo liberação completa de RAM/VRAM antes do \texttt{BERTScore}.
-  \item \textbf{Correção de \textit{bugs} e divergências:} corrigimos ausência de \texttt{import json} em \texttt{download\_data.py}, recarga redundante do codificador \texttt{MPNet} a cada conversa, divisão por zero ao retomar execuções e a divergência de \texttt{compress\_rate=0.9} no código frente aos \texttt{0.75} reportados no artigo.
-  \item \textbf{Estabilização da segmentação 7B e janela 32K:} em teste piloto (\textit{smoke test}), observamos que (a) o \textit{prompt} original de segmentação enviava respostas longas do assistente ($\approx 6\text{K}$ tokens/sessão) e solicitava resumos descartados de 100 palavras, levando o modelo 7B a agrupar quase a sessão inteira em um único bloco (2{,}6 segmentos/sessão); e (b) um limite de 24K tokens com truncamento à direita cortava a pergunta ao final do \texttt{Full History}. Resolvemos ambos condensando apenas as respostas longas do assistente \textit{na entrada do segmentador} (mantendo os turnos originais intactos nos segmentos salvos) com um \textit{prompt} estruturado conciso, o que elevou a taxa de \textit{parse} estruturado válido para \textbf{98{,}15\%} (média de \textbf{4{,}54} segmentos/sessão), e habilitando a janela nativa de 32.768 tokens com truncamento exclusivo no contexto.
+  \item \textbf{Troca da API paga na segmentação:} o código original exigia um modelo pago da OpenAI para segmentar as conversas; substituímos essa chamada pelo Mistral-7B aberto em 4 bits rodando localmente.
+  \item \textbf{Execução separada por etapas:} dividimos o fluxo em passos independentes (baixar dados, segmentar, comprimir, recuperar, gerar respostas e avaliar) para liberar totalmente a memória da GPU entre cada fase.
+  \item \textbf{Ajustes práticos para o modelo local:} em um teste piloto inicial, observamos que respostas muito longas confundiam o segmentador local e que um limite de leitura menor cortava a pergunta no Histórico Completo. Passamos a condensar respostas longas do assistente \textit{somente na leitura do segmentador} (sem alterar os diálogos originais salvos) e liberamos a janela total de 32 mil tokens do Mistral-7B. Assim, o modelo aberto segmentou corretamente \textbf{98{,}15\%} das sessões (média de 4{,}54 segmentos por sessão).
+  \item \textbf{Pequenas correções técnicas:} corrigimos uma falha na gravação do conjunto de dados, evitamos recarregar o modelo de busca semântica a cada conversa e ajustamos a compressão padrão para 75\% (no código oficial constava 90\%, divergindo dos 75\% descritos no artigo).
 \end{enumerate}
 
-Todos os 14 experimentos (2 \textit{baselines} gerais + 6 configurações principais com \textit{denoising} + 6 configurações de ablação sem \textit{denoising}) foram executados em uma estação Linux equipada com \textbf{NVIDIA GeForce RTX 3090 (24\,GB VRAM)}, 23\,GiB de RAM e armazenamento NVMe, utilizando \textit{mini-batching} (\texttt{batch\_size=4} para RAG; \texttt{1} para \texttt{Full History}).
-
 % ==============================================================================
-% 3. RESULTADOS PRINCIPAIS
+% 3. RESULTADOS: REPRODUÇÃO LOCAL VS. ARTIGO ORIGINAL
 % ==============================================================================
-\section{Resultados Principais: Granularidade e Fidelidade}
+\section{Resultados Obtidos vs. Artigo Original}
 
-\begin{table*}[t]
+\subsection{Experimento Principal: Estratégias de Granularidade}
+
+A Tabela~\ref{tab:main} apresenta os resultados do experimento principal em \textit{Long-MT-Bench+} seguindo exatamente o formato visual da Tabela~3 do artigo original, colocando lado a lado os valores do artigo (GPT-4 na segmentação + Mistral-7B na geração) e os da nossa reprodução 100\% aberta (Mistral-7B 4 bits em ambas as etapas). A Figura~\ref{fig:main} resume essa comparação visualmente em ROUGE-L e BERTScore.
+
+\begin{table}[!htbp]
 \centering
-\caption{Resultados principais em \texttt{Long-MT-Bench+} (11 conversas, 288 perguntas) com \texttt{Mistral-7B-Instruct-v0.3} quantizado em 4 bits (segmentação e geração locais, \texttt{LLMLingua-2 r=0.75}), comparados aos valores de referência da Tabela~3 do artigo original~\cite{pan2025secom} (\texttt{GPT-4-Seg} + \texttt{Mistral-7B} FP16). Em negrito, os melhores resultados locais por coluna.}
+\caption{Resultados do experimento principal em \textit{Long-MT-Bench+} (288 perguntas): Artigo Original (Tabela~3, GPT-4 na segmentação + Mistral-7B na geração) vs.\ Nossa Reprodução 100\% Aberta (Mistral-7B 4 bits em ambas as etapas). Em negrito, o melhor resultado em cada bloco de recuperador.}
 \label{tab:main}
-\small
+\scriptsize
 \setlength{\tabcolsep}{4.2pt}
-\begin{tabular}{@{}lccccccc|cc|cc@{}}
+\begin{tabular}{@{}l|ccccc|cc@{}}
 \toprule
- & \multicolumn{7}{c|}{\textbf{Reprodução 100\% Local (Mistral-7B 4-bit)}} & \multicolumn{2}{c|}{\textbf{Contexto (Local)}} & \multicolumn{2}{c}{\textbf{Paper (Tab.~3)}} \\
-\cmidrule(lr){2-8} \cmidrule(lr){9-10} \cmidrule(l){11-12}
-\textbf{Método} & \textbf{BLEU} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{BERTSc.} & \textbf{QA-F1} & \textbf{EM} & \textbf{\#Turns} & \textbf{\#Tokens} & \textbf{R-L} & \textbf{BERTSc.} \\
+\multirow{2}{*}{\textbf{Métodos (Origem)}} & \multicolumn{5}{c|}{\textbf{Desempenho de Resposta (QA)}} & \multicolumn{2}{c}{\textbf{Tamanho do Contexto}} \\
+\cmidrule(lr){2-6} \cmidrule(l){7-8}
+ & BLEU & Rouge1 & Rouge2 & RougeL & BERTScore & \# Turnos & \# Tokens \\
 \midrule
-Zero History & 4.76 & 25.00 & 8.65 & 17.27 & 85.50 & 22.18 & 0.00 & 0.00 & 0 & -- & -- \\
-Full History & 8.33 & 31.64 & 16.31 & 24.00 & 86.93 & 29.68 & \textbf{2.78} & 65.45 & 19.288 & 23.37 & 86.77 \\
+Zero History (Nossa Reprodução) & 4.76 & 25.00 & 8.65 & 17.27 & 85.50 & 0.00 & 0 \\
+Full History (Artigo Original) & 10.25 & 29.43 & 14.32 & 23.37 & 86.77 & 65.45 & 19.287 \\
+Full History (Nossa Reprodução) & 8.33 & 31.64 & 16.31 & 24.00 & 86.93 & 65.45 & 19.288 \\
 \midrule
-\multicolumn{12}{@{}l}{\textit{Retriever Baseado em BM25 (Lexical)}} \\
-Turn-Level ($k{=}3$) & 11.22 & 35.60 & 19.24 & 27.63 & 87.79 & 33.42 & 2.43 & 3.00 & 1.037 & 27.32 & 87.52 \\
-Session-Level ($k{=}1$) & 9.77 & 33.89 & 18.27 & 26.07 & 87.39 & 32.03 & 2.08 & 13.39 & 4.122 & 25.66 & 87.21 \\
-SeCom ($k{=}1$, Local-Seg) & 10.52 & 34.03 & 17.99 & 26.38 & 87.40 & 31.89 & 2.08 & 3.63 & 1.158 & 29.50 & 87.89 \\
+\multicolumn{8}{c}{\textit{Recuperador Baseado em BM25 (Palavras-Chave)}} \\
 \midrule
-\multicolumn{12}{@{}l}{\textit{Retriever Baseado em MPNet + FAISS (Denso)}} \\
-Turn-Level ($k{=}3$) & \textbf{12.12} & \textbf{36.64} & \textbf{20.34} & \textbf{28.81} & \textbf{88.18} & \textbf{34.66} & 2.43 & 3.00 & 909 & 28.51 & 87.77 \\
-Session-Level ($k{=}1$) & 8.45 & 31.29 & 15.94 & 23.49 & 86.81 & 29.26 & 0.35 & 13.36 & 3.660 & 22.52 & 86.51 \\
-SeCom ($k{=}1$, Local-Seg) & 11.05 & 36.24 & 19.71 & 28.05 & 87.85 & 33.98 & 2.08 & 3.28 & 920 & \textbf{29.94} & \textbf{88.07} \\
+Turn-Level -- Artigo Original & 13.60 & 33.28 & 19.11 & 27.32 & 87.52 & 3.00 & 1.047 \\
+Turn-Level -- Nossa Reprodução & \textbf{11.22} & \textbf{35.60} & \textbf{19.24} & \textbf{27.63} & \textbf{87.79} & 3.00 & 1.037 \\
+Session-Level -- Artigo Original & 12.49 & 32.39 & 17.11 & 25.66 & 87.21 & 13.35 & 4.118 \\
+Session-Level -- Nossa Reprodução & 9.77 & 33.89 & 18.27 & 26.07 & 87.39 & 13.39 & 4.122 \\
+\textsc{SeCom} -- Artigo Original (GPT-4 Seg) & \textbf{15.06} & \textbf{35.77} & \textbf{21.35} & \textbf{29.50} & \textbf{87.89} & 2.87 & 906 \\
+\textsc{SeCom} -- Nossa Reprodução (Mistral Seg) & 10.52 & 34.03 & 17.99 & 26.38 & 87.40 & 3.63 & 1.158 \\
+\midrule
+\multicolumn{8}{c}{\textit{Recuperador Baseado em MPNet (Busca Semântica)}} \\
+\midrule
+Turn-Level -- Artigo Original & 12.78 & 35.06 & 19.61 & 28.51 & 87.77 & 3.00 & 909 \\
+Turn-Level -- Nossa Reprodução & \textbf{12.12} & \textbf{36.64} & \textbf{20.34} & \textbf{28.81} & \textbf{88.18} & 3.00 & 909 \\
+Session-Level -- Artigo Original & 9.14 & 28.65 & 13.91 & 22.52 & 86.51 & 13.43 & 3.680 \\
+Session-Level -- Nossa Reprodução & 8.45 & 31.29 & 15.94 & 23.49 & 86.81 & 13.36 & 3.660 \\
+\textsc{SeCom} -- Artigo Original (GPT-4 Seg) & \textbf{15.80} & \textbf{36.14} & \textbf{21.49} & \textbf{29.94} & \textbf{88.07} & 2.77 & 820 \\
+\textsc{SeCom} -- Nossa Reprodução (Mistral Seg) & 11.05 & 36.24 & 19.71 & 28.05 & 87.85 & 3.28 & 920 \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 
-\begin{figure*}[t]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.98\textwidth]{figures/fig1_paper_vs_local.pdf}
-  \caption{Comparação direta entre os resultados publicados no artigo original (Tabela~3: \texttt{GPT-4-Seg} + \texttt{Mistral-7B}) e nossa reprodução 100\% local (\texttt{Mistral-7B 4-bit} para segmentação e geração) em \texttt{ROUGE-L}, \texttt{BERTScore F1} e \texttt{BLEU}. Nos \textit{baselines} independentes de segmentação, a reprodução local iguala ou supera o artigo em \texttt{ROUGE-L} e \texttt{BERTScore}; a principal queda concentra-se exclusivamente nas barras de \texttt{SeCom}, isolando o efeito da troca do segmentador.}
-  \label{fig:paper_vs_local}
-\end{figure*}
-
-A Tabela~\ref{tab:main} apresenta os resultados completos em \texttt{Long-MT-Bench+} lado a lado com os valores oficiais da Tabela~3 de Pan et al.~\cite{pan2025secom}, enquanto a Figura~\ref{fig:paper_vs_local} contrasta visualmente ambas as curvas.
-
-\subsection{Calibração e Fidelidade nos Baselines (QP1)}
-O primeiro resultado notável é o alinhamento quase exato nos métodos que não dependem de segmentação por LLM. No \texttt{Full History}, nossa reprodução registrou exatamente \texttt{65{,}45} turnos e \texttt{19.288} tokens (contra \texttt{65{,}45} e \texttt{19.287} no artigo original); em \texttt{Turn-Level (MPNet)}, exatamente \texttt{909} tokens (idêntico ao artigo); e em \texttt{Session-Level (BM25/MPNet)}, \texttt{4.122 / 3.660} tokens (contra \texttt{4.118 / 3.680}). Em qualidade de geração, os \textit{baselines} locais inclusive superaram ligeiramente a Tabela~3 original em \texttt{ROUGE-L} e \texttt{BERTScore} (ex.: \texttt{Turn-Level MPNet} obteve \texttt{28{,}81} vs.\ \texttt{28{,}51} de \texttt{ROUGE-L} e \texttt{88{,}18} vs.\ \texttt{87{,}77} de \texttt{BERTScore}), evidenciando que a quantização NF4 em 4 bits preserva plenamente a capacidade gerativa do \texttt{Mistral-7B-Instruct-v0.3} quando o \textit{chat template} instrucional é aplicado corretamente.
-
-\subsection{Impacto da Granularidade e Superioridade sobre Full History}
-A Figura~\ref{fig:granularity} destaca a comparação entre granularidades sob ambos os recuperadores. Confirmamos integralmente dois pilares centrais do artigo original:
-\begin{itemize}
-  \item \textbf{RAG granular vence \texttt{Full History} mesmo dentro da janela de 32K:} embora o \texttt{Mistral-7B} acomode toda a conversa de $\approx 19\text{K}$ tokens sem truncamento, \texttt{Full History} alcança apenas \texttt{24{,}00} de \texttt{ROUGE-L} e \texttt{29{,}68} de \texttt{QA-F1}. Em contraste, \texttt{SeCom (MPNet)} atinge \textbf{28{,}05} de \texttt{ROUGE-L} (+4{,}05\,pp) e \textbf{33{,}98} de \texttt{QA-F1} (+4{,}30\,pp) consumindo apenas \textbf{920 tokens} (4{,}8\% do contexto completo).
-  \item \textbf{Fragilidade de \texttt{Session-Level} em recuperação densa:} agrupar sessões inteiras ($\approx 13{,}4$ turnos; 3{,}6K--4{,}1K tokens) dilui a representação vetorial ao misturar múltiplos tópicos distintos. Como consequência, \texttt{Session-Level (MPNet)} cai para \texttt{23{,}49} de \texttt{ROUGE-L} — ficando \textit{abaixo} do próprio \texttt{Full History} e perdendo \textbf{4{,}56\,pp} em relação ao \texttt{SeCom (MPNet)}. Já \texttt{SeCom} beneficia-se diretamente do recuperador denso (\texttt{26{,}38} em BM25 $\to$ \texttt{28{,}05} em MPNet), confirmando maior robustez entre arquiteturas de recuperação.
-\end{itemize}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{figures/fig2_granularity_comparison.pdf}
-  \caption{Comparação de granularidades (\texttt{Turn}, \texttt{Session} e \texttt{SeCom}) sob \texttt{BM25} e \texttt{MPNet} em \texttt{ROUGE-L} e \texttt{QA-F1}, com linhas de referência de \texttt{Full History} e \texttt{Zero History}.}
-  \label{fig:granularity}
+  \includegraphics[width=0.92\textwidth]{figures/fig1_paper_vs_local_sbc.pdf}
+  \caption{Comparação visual entre o artigo original (Tabela~3) e nossa reprodução local 100\% aberta. Nos métodos sem segmentação, os resultados acompanham fielmente o artigo; a diferença concentra-se no \textsc{SeCom} devido à troca do segmentador GPT-4 pelo Mistral-7B.}
+  \label{fig:main}
 \end{figure}
 
-\subsection{Sensibilidade do SeCom ao Segmentador Local}
-O achado mais revelador da Tabela~\ref{tab:main} e da Figura~\ref{fig:paper_vs_local} é a divergência isolada no \texttt{SeCom}: enquanto \texttt{Turn-Level} e \texttt{Session-Level} acompanharam ou superaram a Tabela~3 original, \texttt{SeCom (Local-Seg)} ficou abaixo do \texttt{SeCom (GPT-4-Seg)} em \texttt{-1{,}89\,pp} de \texttt{ROUGE-L} sob \texttt{MPNet} (\texttt{28{,}05} vs.\ \texttt{29{,}94}) e \texttt{-3{,}12\,pp} sob \texttt{BM25} (\texttt{26{,}38} vs.\ \texttt{29{,}50}). Com isso, no cenário 100\% local sem \texttt{GPT4Score}, \texttt{Turn-Level ($k{=}3$)} superou ligeiramente \texttt{SeCom ($k{=}1$)} (\texttt{28{,}81} vs.\ \texttt{28{,}05} em \texttt{MPNet}; \texttt{27{,}63} vs.\ \texttt{26{,}38} em \texttt{BM25}).
+A análise conjunta da Tabela~\ref{tab:main} e da Figura~\ref{fig:main} evidencia três pontos centrais:
+\begin{enumerate}
+  \item \textbf{Alta fidelidade nos métodos de referência:} nos métodos que não dependem de segmentação (\textit{Full History}, \textit{Turn-Level} e \textit{Session-Level}), o número de tokens recuperados praticamente coincidiu com o artigo (19.288 vs.\ 19.287 no Histórico Completo; 909 vs.\ 909 no Turn-Level com MPNet) e as notas de ROUGE e BERTScore igualaram ou superaram levemente as do artigo original, confirmando que a versão em 4 bits do Mistral-7B preservou sua qualidade de geração.
+  \item \textbf{\textsc{SeCom} supera com folga o Histórico Completo e o Nível de Sessão:} mesmo o modelo comportando toda a conversa de 19 mil tokens sem cortes, o \textsc{SeCom} (MPNet) atingiu \textbf{28{,}05} de ROUGE-L contra \textbf{24{,}00} do Histórico Completo (+4{,}05 pontos) e \textbf{23{,}49} do Nível de Sessão (+4{,}56 pontos), usando apenas \textbf{4{,}8\% dos tokens} (920 vs.\ 19.288) e respondendo \textbf{3{,}3 vezes mais rápido} (4{,}07\,s contra 13{,}47\,s por pergunta).
+  \item \textbf{O \textsc{SeCom} perde a liderança para o Nível de Turno com o segmentador aberto:} enquanto no artigo o \textsc{SeCom} com GPT-4 liderou com folga (29{,}94 vs.\ 28{,}51 de ROUGE-L em MPNet), na reprodução 100\% aberta o \textbf{Turn-Level} superou ligeiramente o \textsc{SeCom} em ambos os recuperadores (28{,}81 vs.\ 28{,}05 em MPNet; 27{,}63 vs.\ 26{,}38 em BM25). O segmentador local produziu blocos um pouco maiores (3{,}28--3{,}63 turnos contra 2{,}77--2{,}87 do GPT-4), com divisões de tópico menos precisas. Esse comportamento é coerente com a própria \textbf{Tabela~1} do artigo original, na qual o \textsc{SeCom} com segmentador Mistral-7B também já ficava abaixo do Turn-Level em ROUGE-L no \textit{Long-MT-Bench+} (26{,}94 vs.\ 27{,}82), vencendo apenas na métrica paga baseada em GPT-4. Nota-se ainda que o BLEU local ficou menor em todos os métodos porque o Mistral-7B no formato de diálogo tende a dar respostas mais explicativas que as referências curtas da base, penalizando a métrica lexical mesmo com alto BERTScore ($\approx 88\%$).
+\end{enumerate}
 
-Longe de indicar falha da reprodução, esse fenômeno \textbf{corrobora a própria Tabela~1 do artigo original}~\cite{pan2025secom}: ao substituir \texttt{GPT4-Seg} por \texttt{Mistral-7B-Seg} em \texttt{Long-MT-Bench+}, os próprios autores reportaram \texttt{ROUGE-L = 26{,}94} para \texttt{SeCom (MPNet, Mistral-7B-Seg)}, também \textit{abaixo} de \texttt{Turn-Level (MPNet)} (\texttt{27{,}82}) — a superioridade do \texttt{SeCom} naquela linha apoiava-se essencialmente no \texttt{GPT4Score} (\texttt{86{,}32} vs.\ \texttt{84{,}91}). Em nossa execução, o segmentador 4-bit produziu unidades ligeiramente mais grossas (\texttt{3{,}28--3{,}63} turnos vs.\ \texttt{2{,}77--2{,}87} do \texttt{GPT-4}), introduzindo fronteiras menos precisas que reduzem o ganho de \textit{top-1 segment} sobre \textit{top-3 turns}.
+\subsection{Estudo de Ablação da Compressão e Eficiência Computacional}
 
-% ==============================================================================
-% 4. ABLAÇÃO DE DENOISING
-% ==============================================================================
-\section{Ablação: Denoising por Compressão}
+A Tabela~\ref{tab:ablation} (no formato da Tabela~2 do artigo) e a Figura~\ref{fig:ablation} mostram o impacto de remover 25\% dos tokens com o \textit{LLMLingua-2} antes da busca e o equilíbrio entre qualidade e volume de contexto.
 
-Para avaliar a \textbf{QP2}, repetimos todas as seis configurações de recuperação desativando o \textit{denoising} por compressão (\texttt{- Denoise}, \texttt{rate=1.00}) e medimos a variação $\Delta = (\text{+Denoise}) - (\text{-Denoise})$. A Tabela~\ref{tab:ablation} e a Figura~\ref{fig:ablation} sintetizam os resultados.
-
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
-\caption{Estudo de ablação do \textit{denoising} com \texttt{LLMLingua-2} (\texttt{r=0.75} vs.\ \texttt{r=1.00}) em \texttt{Long-MT-Bench+}. Valores em negrito destacam ganhos positivos ($\Delta > 0$).}
+\caption{Estudo de ablação da remoção de ruído por compressão (75\% vs.\ sem compressão) em \textit{Long-MT-Bench+}. Em negrito, o melhor valor em cada par.}
 \label{tab:ablation}
 \scriptsize
-\setlength{\tabcolsep}{3.0pt}
-\begin{tabular}{@{}llccccc@{}}
+\setlength{\tabcolsep}{4.8pt}
+\begin{tabular}{@{}l|cccc|cccc@{}}
 \toprule
-\textbf{Método} & \textbf{Variante} & \textbf{BLEU} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{QA-F1} \\
+\multirow{2}{*}{\textbf{Métodos}} & \multicolumn{4}{c|}{\textbf{Nossa Reprodução -- MPNet}} & \multicolumn{4}{c}{\textbf{Nossa Reprodução -- BM25}} \\
+\cmidrule(lr){2-5} \cmidrule(l){6-9}
+ & BLEU & Rouge2 & RougeL & BERTScore & BLEU & Rouge2 & RougeL & BERTScore \\
 \midrule
-\multirow{3}{*}{SeCom (BM25)} & + Denoise & 10.52 & 34.03 & 17.99 & 26.38 & 31.89 \\
- & $-$ Denoise & 11.00 & 35.33 & 18.84 & 27.37 & 33.17 \\
- & $\Delta$ & $-0.48$ & $-1.30$ & $-0.85$ & $-0.99$ & $-1.28$ \\
+\textsc{SeCom} (Com Compressão 75\%) & 11.05 & 19.71 & 28.05 & 87.85 & 10.52 & 17.99 & 26.38 & 87.40 \\
+\quad $-$ Sem Compressão & \textbf{11.30} & \textbf{20.18} & \textbf{28.29} & \textbf{87.95} & \textbf{11.00} & \textbf{18.84} & \textbf{27.37} & \textbf{87.68} \\
 \midrule
-\multirow{3}{*}{SeCom (MPNet)} & + Denoise & 11.05 & 36.24 & 19.71 & 28.05 & 33.98 \\
- & $-$ Denoise & 11.30 & 36.51 & 20.18 & 28.29 & 34.29 \\
- & $\Delta$ & $-0.25$ & $-0.27$ & $-0.47$ & $-0.24$ & $-0.31$ \\
+Turn-Level (Com Compressão 75\%) & 12.12 & 20.34 & 28.81 & 88.18 & 11.22 & 19.24 & 27.63 & \textbf{87.79} \\
+\quad $-$ Sem Compressão & \textbf{12.73} & \textbf{20.55} & \textbf{29.17} & \textbf{88.24} & \textbf{11.27} & \textbf{19.36} & \textbf{27.81} & \textbf{87.79} \\
 \midrule
-\multirow{3}{*}{Turn (BM25)} & + Denoise & 11.22 & 35.60 & 19.24 & 27.63 & 33.42 \\
- & $-$ Denoise & 11.27 & 35.90 & 19.36 & 27.81 & 33.88 \\
- & $\Delta$ & $-0.05$ & $-0.30$ & $-0.12$ & $-0.18$ & $-0.46$ \\
-\midrule
-\multirow{3}{*}{Turn (MPNet)} & + Denoise & 12.12 & 36.64 & 20.34 & 28.81 & 34.66 \\
- & $-$ Denoise & 12.73 & 37.11 & 20.55 & 29.17 & 35.08 \\
- & $\Delta$ & $-0.61$ & $-0.47$ & $-0.21$ & $-0.36$ & $-0.42$ \\
-\midrule
-\multirow{3}{*}{Session (BM25)} & + Denoise & 9.77 & 33.89 & 18.27 & 26.07 & 32.03 \\
- & $-$ Denoise & 10.44 & 35.13 & 19.06 & 26.96 & 33.25 \\
- & $\Delta$ & $-0.67$ & $-1.24$ & $-0.79$ & $-0.89$ & $-1.22$ \\
-\midrule
-\multirow{3}{*}{Session (MPNet)} & + Denoise & 8.45 & 31.29 & 15.94 & 23.49 & 29.26 \\
- & $-$ Denoise & 8.51 & 31.06 & 15.45 & 23.24 & 28.99 \\
- & $\Delta$ & $-0.06$ & \textbf{+0.23} & \textbf{+0.49} & \textbf{+0.25} & \textbf{+0.27} \\
+Session-Level (Com Compressão 75\%) & 8.45 & \textbf{15.94} & \textbf{23.49} & \textbf{86.81} & 9.77 & 18.27 & 26.07 & 87.39 \\
+\quad $-$ Sem Compressão & \textbf{8.51} & 15.45 & 23.24 & \textbf{86.81} & \textbf{10.44} & \textbf{19.06} & \textbf{26.96} & \textbf{87.72} \\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+{\scriptsize\textit{Referência no Artigo Original (Tabela~2, MPNet + GPT-3.5):} \textsc{SeCom} com vs.\ sem compressão obteve BLEU 13{,}80 vs.\ 12{,}94, Rouge2 19{,}21 vs.\ 18{,}73 e BERTScore 87{,}72 vs.\ 87{,}44.}
 \end{table}
 
-\begin{figure*}[t]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{figures/fig3_denoising_ablation.pdf}
-  \caption{Ablação do mecanismo de \textit{denoising} (\texttt{LLMLingua-2}, \texttt{r=0.75} vs.\ sem compressão \texttt{r=1.00}): (a) \texttt{ROUGE-L} absoluto por método; (b) variação $\Delta$ em \texttt{ROUGE-L} e \texttt{QA-F1}. O \textit{denoising} produz ganho consistente apenas em \texttt{Session-Level (MPNet)} (unidades longas e ruidosas), enquanto penaliza mais fortemente o recuperador lexical \texttt{BM25}.}
+  \includegraphics[width=0.92\textwidth]{figures/fig2_ablation_efficiency_sbc.pdf}
+  \caption{(a)~Efeito da compressão de 75\% no ROUGE-L por método e recuperador; (b)~qualidade (ROUGE-L) em função da quantidade de tokens no contexto, evidenciando a grande economia dos métodos granulares frente ao Histórico Completo.}
   \label{fig:ablation}
-\end{figure*}
+\end{figure}
 
-Os dados revelam um comportamento altamente informativo sob a ótica de Recuperação de Informação:
-\begin{enumerate}
-  \item \textbf{Ganho concentrado em unidades longas sob recuperação densa:} o único cenário com melhora consistente ao aplicar \texttt{LLMLingua-2 (r=0.75)} foi \texttt{Session-Level (MPNet)} (\textbf{+0{,}23} \texttt{ROUGE-1}, \textbf{+0{,}49} \texttt{ROUGE-2}, \textbf{+0{,}25} \texttt{ROUGE-L} e \textbf{+0{,}27} \texttt{QA-F1}). Como sessões completas excedem amplamente o limite de 512 tokens do codificador \texttt{MPNet} e acumulam ruído multitópico, a poda de 25\% dos tokens condensa termos relevantes na janela efetiva do \textit{embedding}.
-  \item \textbf{Penalidade maior em \texttt{BM25} do que em \texttt{MPNet}:} nas unidades curtas de \texttt{SeCom}, o \textit{denoising} causou queda de \texttt{-0{,}99\,pp} de \texttt{ROUGE-L} em \texttt{BM25} contra apenas \texttt{-0{,}24\,pp} em \texttt{MPNet}. Como o \texttt{BM25} depende de casamento exato de termos (\textit{exact lexical match}), a remoção de 25\% dos tokens por um compressor destilado no domínio de reuniões (\texttt{MeetingBank}) elimina ocasionalmente entidades nomeadas, códigos ou termos técnicos decisivos para a consulta.
-  \item \textbf{Dependência do perfil informacional do \textit{benchmark}:} diferentemente do \texttt{LOCOMO} (diálogos coloquiais extensos de 300 turnos, onde o artigo original reportou ganho de +9{,}46 em \texttt{GPT4Score}), o \texttt{Long-MT-Bench+} compõe-se de tarefas técnicas densas (cálculos, tabelas JSON/CSV, tradução, programação) com baixa redundância discursiva. Mesmo na Tabela~2 do artigo original, o ganho de \texttt{BERTScore} em \texttt{Long-MT-Bench+} já era reduzido (+0{,}28). Isso explica, inclusive, por que o código oficial do \texttt{SeCom} utiliza \texttt{compress\_rate=0.9} como valor padrão prático — uma compressão mais conservadora (10\%) tende a preservar melhor termos críticos em domínios técnicos.
-\end{enumerate}
+Diferentemente do ganho reportado pelos autores, a compressão de 75\% trouxe melhora apenas no \textbf{Nível de Sessão com MPNet} (+0{,}25 em ROUGE-L e +0{,}49 em ROUGE-2), justamente onde os blocos são muito extensos ($\approx$\,3{,}6 mil tokens) e ruidosos. Em blocos já curtos (\textsc{SeCom} e Turn-Level), retirar 25\% das palavras causou leve queda, sobretudo no BM25 (-0{,}99 de ROUGE-L no \textsc{SeCom}), pois a busca por palavras-chave sofre quando termos técnicos de tarefas densas (cálculos, códigos e tabelas presentes no \textit{Long-MT-Bench+}) são descartados.
 
-% ==============================================================================
-% 5. EFICIÊNCIA COMPUTACIONAL
-% ==============================================================================
-\section{Eficiência Computacional e Fronteira de Pareto}
+A Tabela~\ref{tab:efficiency} resume o custo computacional medido localmente na RTX 3090. Toda a reprodução permaneceu abaixo de \textbf{5{,}1\,GB de RAM} e \textbf{10{,}9\,GB de memória de vídeo} (menos da metade da GPU), com pré-processamento rápido (7{,}6 minutos para segmentar toda a base e 1{,}4 minutos para comprimi-la) e resposta \textbf{3{,}3 vezes mais rápida} no \textsc{SeCom} frente ao Histórico Completo.
 
-A Tabela~\ref{tab:efficiency} consolida o perfil completo de tempo, latência por pergunta e picos de memória RAM e VRAM medidos na \texttt{RTX 3090}, enquanto a Figura~\ref{fig:pareto} projeta a fronteira de compromisso entre qualidade (\texttt{ROUGE-L}), tamanho do contexto e latência (\textbf{QP3}).
-
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
-\caption{Custo computacional e consumo de memória por estágio na \texttt{NVIDIA RTX 3090} (24\,GB VRAM) em \texttt{Long-MT-Bench+} (288 perguntas).}
+\caption{Resumo de tempo de execução e pico de memória na NVIDIA RTX 3090 (24\,GB) para as 288 perguntas.}
 \label{tab:efficiency}
 \scriptsize
-\setlength{\tabcolsep}{3.0pt}
-\begin{tabular}{@{}lrrrrl@{}}
+\setlength{\tabcolsep}{6.0pt}
+\begin{tabular}{@{}l|cc|cc|r@{}}
 \toprule
-\textbf{Estágio / Método} & \textbf{Tempo (s)} & \textbf{s/Q} & \textbf{RAM} & \textbf{VRAM} & \textbf{Observação} \\
- & & & \textbf{(MB)} & \textbf{(MB)} & \\
+\textbf{Etapa / Método} & \textbf{Tempo Total} & \textbf{Tempo / Pergunta} & \textbf{Pico RAM} & \textbf{Pico GPU} & \textbf{\# Tokens} \\
 \midrule
-Segmentação (Mistral 4b) & 457.2 & -- & 5.080 & 4.731 & 4{,}54 seg/sess; 98{,}2\% ok \\
-Compressão (LLMLingua-2) & 82.7 & -- & 3.556 & 2.674 & taxa real = 0{,}7525 \\
+Segmentação (Mistral-7B 4 bits) & 7{,}6 min & -- & 5{,}1\,GB & 4{,}7\,GB & -- \\
+Compressão (LLMLingua-2, 75\%) & 1{,}4 min & -- & 3{,}6\,GB & 2{,}7\,GB & -- \\
 \midrule
-Gerar: Zero History & 659.9 & 2.27 & 5.043 & 4.287 & 0 tokens \\
-Gerar: Full History & 3.886.8 & 13.47 & 5.110 & 10.613 & 19.288 tokens \\
-Gerar: Turn (BM25) & 1.161.1 & 4.01 & 5.045 & 6.319 & 1.037 tokens \\
-Gerar: Session (BM25) & 2.753.3 & 9.54 & 5.052 & 10.943 & 4.122 tokens \\
-Gerar: SeCom (BM25) & 1.349.1 & 4.66 & 5.045 & 9.241 & 1.158 tokens \\
-Gerar: Turn (MPNet) & 1.094.1 & 3.78 & 5.045 & 6.339 & 909 tokens \\
-Gerar: Session (MPNet) & 2.584.6 & 8.95 & 5.050 & 10.943 & 3.660 tokens \\
-Gerar: SeCom (MPNet) & 1.179.3 & 4.07 & 5.044 & 9.241 & 920 tokens \\
+Geração -- Full History & 64{,}8 min & 13{,}47\,s & 5{,}1\,GB & 10{,}6\,GB & 19.288 \\
+Geração -- Session-Level (MPNet) & 43{,}1 min & 8{,}95\,s & 5{,}1\,GB & 10{,}9\,GB & 3.660 \\
+Geração -- Turn-Level (MPNet) & 18{,}2 min & \textbf{3{,}78\,s} & 5{,}0\,GB & 6{,}3\,GB & 909 \\
+Geração -- \textsc{SeCom} (MPNet) & 19{,}7 min & 4{,}07\,s & 5{,}0\,GB & 9{,}2\,GB & 920 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.95\textwidth]{figures/fig5_quality_vs_tokens.pdf}
-  \caption{Fronteira de eficiência em \texttt{Long-MT-Bench+} com \texttt{Mistral-7B 4-bit}: (a) \texttt{ROUGE-L} vs.\ tamanho do contexto (\texttt{\#Tokens}, escala \textit{symlog}); (b) \texttt{ROUGE-L} vs.\ latência média (\texttt{s/pergunta}). Tanto \texttt{SeCom (MPNet)} quanto \texttt{Turn-Level (MPNet)} dominam \texttt{Full History} e \texttt{Session-Level} em qualidade, tokens e velocidade.}
-  \label{fig:pareto}
-\end{figure*}
+% ==============================================================================
+% 4. CONCLUSÃO E ANÁLISE DE REPRODUTIBILIDADE
+% ==============================================================================
+\section{Conclusão e Análise de Reprodutibilidade}
 
-Destacam-se três conclusões operacionais:
-\begin{itemize}
-  \item \textbf{Viabilidade plena em hardware acadêmico:} graças ao isolamento por estágio e à quantização NF4 em 4 bits, o pico de RAM do sistema permaneceu rigidamente abaixo de \textbf{5{,}11\,GB} em todas as etapas (viabilizando até máquinas com 8--12\,GB de RAM), e o pico de VRAM nunca ultrapassou \textbf{10{,}94\,GB} (menos de 46\% da RTX 3090).
-  \item \textbf{Custo amortizável de pré-processamento:} segmentar todas as 54 sessões com \texttt{Mistral-7B 4-bit} consumiu apenas \textbf{7{,}6\,min} (\texttt{457{,}2\,s}) e comprimir todas as granularidades com \texttt{LLMLingua-2} levou \textbf{1{,}4\,min} (\texttt{82{,}7\,s}) — custos únicos realizados \textit{offline}.
-  \item \textbf{Aceleração na inferência:} no tempo de resposta ao usuário, \texttt{SeCom (MPNet)} levou \textbf{4{,}07\,s/pergunta} (\texttt{1.179\,s} totais) frente a \textbf{13{,}47\,s/pergunta} (\texttt{3.887\,s}) do \texttt{Full History} — um ganho de velocidade de \textbf{3{,}3$\times$} combinado à redução de \textbf{95{,}2\%} dos tokens de entrada e ganho expressivo de qualidade.
-\end{itemize}
+\textbf{Resposta ao Objetivo:} a superioridade do \textsc{SeCom} em cenário 100\% aberto se mantém \textbf{parcialmente}. Por um lado, confirma-se com força que a recuperação granular (\textsc{SeCom} e Nível de Turno) supera amplamente o Histórico Completo (+4{,}05 pontos de ROUGE-L com 95\% menos tokens e 3{,}3 vezes menos tempo) e o Nível de Sessão (+4{,}56 pontos em MPNet). Por outro lado, ao substituir o GPT-4 pelo Mistral-7B aberto na segmentação e avaliar sem a métrica paga, o \textsc{SeCom} não superou o \textbf{Nível de Turno}, que obteve os melhores resultados locais; além disso, a compressão de 75\% ajudou apenas unidades muito longas sob busca semântica.
+
+\textbf{Análise de Reprodutibilidade — Facilidade e O Que Funcionou:} reproduzir o trabalho teve dificuldade \textbf{moderada}. O código e a base \textit{Long-MT-Bench+} são públicos, mas o repositório não executa diretamente sem uma chave paga da OpenAI e exigiu quatro ajustes simples (Seção~2.2). Após essas correções, o fluxo funcionou de maneira estável: os métodos de referência calibraram quase perfeitamente com a Tabela~3 original, a quantização em 4 bits viabilizou toda a execução em uma única GPU comum com folga de memória, e o segmentador aberto alcançou 98{,}15\% de segmentações bem estruturadas.
+
+\textbf{Limitações que Impediram uma Reprodução Totalmente Idêntica:} três fatores restringiram a equivalência exata com o artigo original: (1)~\textbf{dependência de modelos comerciais pagos} (GPT-4 na segmentação e GPT-3.5-Turbo na geração em quase todas as tabelas do artigo); (2)~\textbf{uso de métrica proprietária principal} (o artigo baseia sua avaliação central na nota atribuída pelo GPT-4, substituída aqui por BLEU, ROUGE e BERTScore); e (3)~\textbf{ausência de artefatos prontos no repositório oficial}, que não disponibiliza o segmentador leve em RoBERTa treinado, os concorrentes baseados em resumo nem os scripts preparados para a base \textit{LOCOMO}. Conclui-se que a proposta do \textsc{SeCom} é sólida em eficiência e conceito, mas que o ganho específico da segmentação automática sobre o Nível de Turno depende fortemente da qualidade do modelo segmentador empregado.
 
 % ==============================================================================
-% 6. LIMITAÇÕES E CONCLUSÃO
+% REFERÊNCIA (APENAS O ARTIGO UTILIZADO)
 % ==============================================================================
-\section{Discussão de Limitações e Conclusão}
-
-\subsection{Limitações Metodológicas Observadas}
-Duas limitações merecem registro transparente:
-\begin{enumerate}
-  \item \textbf{Viés de comprimento nas métricas lexicais sem \texttt{GPT4Score}:} embora \texttt{ROUGE-L} e \texttt{BERTScore} tenham replicado de perto a Tabela~3 original, nossos valores absolutos de \texttt{BLEU} ficaram sistematicamente 1--4 pontos abaixo do artigo (ex.: \texttt{11{,}05} vs.\ \texttt{15{,}80} em \texttt{SeCom MPNet}; \texttt{8{,}33} vs.\ \texttt{10{,}25} em \texttt{Full History}). A inspeção das saídas mostrou que o \texttt{Mistral-7B-Instruct-v0.3} com \textit{chat template} gera respostas mais explicativas ($\approx 100$ palavras em média) frente às referências mais curtas ($\approx 36$ palavras na amostra analisada), o que penaliza a precisão de $n$-gramas do \texttt{BLEU} mesmo quando a resposta é semanticamente correta (como reflete o \texttt{BERTScore} de \texttt{87{,}85--88{,}18}).
-  \item \textbf{Escopo em um único \textit{benchmark}:} ao focar em \texttt{Long-MT-Bench+} (tarefas instrucionais de alta densidade), não avaliamos o regime de conversas sociais muito longas do \texttt{LOCOMO} ($\approx 300$ turnos), onde a redundância coloquial é maior e o benefício do \textit{denoising} tende a se amplificar.
-\end{enumerate}
-
-\subsection{Conclusão}
-Este trabalho demonstrou a viabilidade de reproduzir integralmente o \textit{framework} \textit{SeCom} sem qualquer dependência de APIs comerciais ou métricas pagas, executando segmentação, \textit{denoising}, recuperação, geração e avaliação em uma única GPU \texttt{NVIDIA RTX 3090} com consumo máximo de \texttt{5{,}1\,GB} de RAM e \texttt{10{,}9\,GB} de VRAM.
-
-Em síntese, nossa reprodução \textbf{confirma fortemente} a primeira descoberta central de Pan et al.~\cite{pan2025secom}: a granularidade de memória é determinante em agentes conversacionais, e a recuperação granular (\texttt{SeCom} e \texttt{Turn-Level}) supera amplamente tanto \texttt{Full History} quanto \texttt{Session-Level} em qualidade, tokens (redução de 95\%) e latência (aceleração de 3{,}3$\times$). Por outro lado, o estudo \textbf{qualifica criticamente} duas premissas sob orçamento zero: (i) substituir o segmentador \texttt{GPT-4} por \texttt{Mistral-7B 4-bit} reduz a precisão das fronteiras tópicas a ponto de \texttt{Turn-Level (MPNet)} igualar ou superar ligeiramente \texttt{SeCom} em métricas lexicais/semânticas locais; e (ii) o \textit{denoising} agressivo (\texttt{r=0.75}) com \texttt{LLMLingua-2} mostra-se benéfico em memórias longas e ruidosas (\texttt{Session-Level + MPNet}), mas requer calibração mais conservadora em segmentos curtos e tecnicamente densos, sobretudo com \texttt{BM25}. Como trabalhos futuros, recomenda-se investigar taxas mais suaves de compressão (\texttt{r=0.90}), segmentadores especializados leves (como \texttt{RoBERTa} ajustado em \textit{SuperDialSeg}) e a extensão do protocolo 100\% local para o \textit{benchmark} \texttt{LOCOMO}.
-
-% ==============================================================================
-% REFERÊNCIAS
-% ==============================================================================
-\balance
-\bibliographystyle{abbrv}
-{\small
-\bibliography{references}
-}
+\section*{Referência}
+\noindent Pan, Z., Wu, Q., Jiang, H., Luo, X., Cheng, H., Li, D., Yang, Y., Lin, C.-Y., Zhao, H.~V., Qiu, L., e Gao, J. (2025). \textit{SeCom: On Memory Construction and Retrieval for Personalized Conversational Agents}. In: International Conference on Learning Representations (ICLR 2025). arXiv:2502.05589v3.
 
 \end{document}
