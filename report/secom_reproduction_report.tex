@@ -39,6 +39,8 @@
 \setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
 \setlength{\intextsep}{9pt plus 2pt minus 2pt}
 \setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\clubpenalty=10000
+\widowpenalty=10000
 
 \titleformat{\section}{\large\bfseries}{\thesection.}{0.45em}{}
 \titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.45em}{}
@@ -63,7 +65,7 @@
 % CABEÇALHO NO PADRÃO SBC (SEM RESUMO)
 % ==============================================================================
 \begin{center}
-  {\Large\bfseries Reprodução do \textsc{SeCom} em Ambiente Aberto:\\[2pt]
+  {\Large\bfseries Reprodução do \textsc{SeCom}:\\[2pt]
   Avaliação Local de Memória Conversacional em Longo Prazo\par}
   \vspace{6pt}
   {\normalsize\bfseries Lucas Emmanuel de Sousa Alves\par}
@@ -93,7 +95,7 @@ Contudo, quase todos os experimentos do artigo original dependem de modelos come
 
 \subsection{Ambiente Computacional, Dados e Modelos Utilizados}
 
-Os experimentos foram executados localmente em uma estação Linux equipada com uma placa de vídeo NVIDIA GeForce RTX 3090 de 24\,GB de memória de vídeo, 23\,GB de RAM e armazenamento SSD. Utilizamos o conjunto de dados \textit{Long-MT-Bench+}, publicado pelos autores do artigo, composto por 11 conversas longas divididas em 54 sessões, com média de 65{,}5 turnos e cerca de 19{,}3 mil tokens por conversa, totalizando 288 perguntas de longo alcance. Optamos por focar nessa base porque ela é exatamente a utilizada pelos autores na Tabela~3 do artigo original, o único experimento principal do artigo com gerador de respostas aberto, o Mistral-7B, permitindo comparação direta.
+Os experimentos foram executados localmente em uma estação Linux equipada com uma placa de vídeo NVIDIA GeForce RTX 3090 de 24\,GB de memória de vídeo, 23\,GB de RAM e armazenamento SSD. Utilizamos o conjunto de dados \textit{Long-MT-Bench+}, publicado pelos autores do artigo, composto por 11 conversas longas divididas em 54 sessões, com média de 65{,}5 turnos e cerca de 19{,}3 mil tokens por conversa, totalizando 288 perguntas de longo alcance. Optamos por essa base por ser a utilizada na Tabela~3 do artigo, o único experimento principal com gerador de respostas aberto, o Mistral-7B. Ainda assim, como na Tabela~3 o segmentador continua sendo o GPT-4 e nas demais tabelas o gerador é o GPT-3.5-Turbo, o confronto com o artigo serve como referência contextual, e não como comparação direta.
 
 Para manter a reprodução gratuita e reprodutível, empregamos apenas componentes abertos:
 \begin{itemize}
@@ -122,11 +124,11 @@ Partimos diretamente do repositório oficial disponibilizado pelos autores. Fora
 
 \subsection{Experimento Principal: Estratégias de Granularidade}
 
-A Tabela~\ref{tab:main} apresenta os resultados do experimento principal em \textit{Long-MT-Bench+} seguindo exatamente o formato visual da Tabela~3 do artigo original, colocando lado a lado os valores do artigo, com GPT-4 na segmentação e Mistral-7B na geração, e os da nossa reprodução aberta, com Mistral-7B em 4 bits em ambas as etapas. A Figura~\ref{fig:main} resume essa comparação visualmente em ROUGE-L e BERTScore.
+A Tabela~\ref{tab:main} apresenta os resultados do experimento principal em \textit{Long-MT-Bench+} seguindo o formato da Tabela~3 do artigo, dispondo os valores originais, com GPT-4 na segmentação e Mistral-7B na geração, ao lado dos nossos resultados locais, com Mistral-7B em 4 bits nas duas etapas. A Figura~\ref{fig:main} ilustra esses resultados em ROUGE-L e BERTScore. Ressalta-se que, para o \textsc{SeCom}, o cotejo com o artigo não é uma comparação direta, já que no trabalho original o gerador padrão é o GPT-3.5-Turbo e, mesmo na Tabela~3 com Mistral-7B na geração, a segmentação segue feita pelo GPT-4.
 
 \begin{table}[!htbp]
 \centering
-\caption{Resultados do experimento principal em \textit{Long-MT-Bench+} (288 perguntas): Artigo Original (Tabela~3, GPT-4 na segmentação + Mistral-7B na geração) vs.\ Nossa Reprodução 100\% Aberta (Mistral-7B 4 bits em ambas as etapas). Em negrito, o melhor resultado em cada bloco de recuperador.}
+\caption{Resultados do experimento principal em \textit{Long-MT-Bench+} (288 perguntas): Artigo Original (Tabela~3, GPT-4 na segmentação e Mistral-7B na geração) vs.\ Nossa Reprodução Local (Mistral-7B em ambas as etapas). Em negrito, o melhor resultado em cada bloco de recuperador.}
 \label{tab:main}
 \scriptsize
 \setlength{\tabcolsep}{4.2pt}
@@ -164,7 +166,7 @@ Session-Level -- Nossa Reprodução & 8.45 & 31.29 & 15.94 & 23.49 & 86.81 & 13.
 \begin{figure}[!htbp]
   \centering
   \includegraphics[width=0.92\textwidth]{figures/fig1_paper_vs_local_sbc.pdf}
-  \caption{Comparação visual entre o artigo original (Tabela~3) e nossa reprodução local 100\% aberta. Nos métodos sem segmentação, os resultados acompanham fielmente o artigo; a diferença concentra-se no \textsc{SeCom} devido à troca do segmentador GPT-4 pelo Mistral-7B.}
+  \caption{Comparação entre o artigo original (Tabela~3) e nossa reprodução. Nos métodos sem segmentação, os valores acompanham o artigo; no \textsc{SeCom}, a diferença reflete a ausência de comparação direta pela troca do segmentador GPT-4 pelo Mistral-7B.}
   \label{fig:main}
 \end{figure}
 
@@ -172,7 +174,7 @@ A análise conjunta da Tabela~\ref{tab:main} e da Figura~\ref{fig:main} evidenci
 \begin{enumerate}
   \item \textbf{Alta fidelidade nos métodos de referência:} nos métodos que não dependem de segmentação — \textit{Full History}, \textit{Turn-Level} e \textit{Session-Level} —, o número de tokens recuperados praticamente coincidiu com o artigo, com 19.288 contra 19.287 tokens no Histórico Completo e 909 contra 909 no Turn-Level com MPNet. As notas de ROUGE e BERTScore igualaram ou superaram levemente as do artigo original, confirmando que a versão em 4 bits do Mistral-7B preservou sua qualidade de geração.
   \item \textbf{\textsc{SeCom} supera com folga o Histórico Completo e o Nível de Sessão:} mesmo o modelo comportando toda a conversa de 19 mil tokens sem cortes, o \textsc{SeCom} com MPNet atingiu 28{,}05 de ROUGE-L contra 24{,}00 do Histórico Completo (+4{,}05 pontos) e 23{,}49 do Nível de Sessão (+4{,}56 pontos), usando apenas 4{,}8\% dos tokens (920 contra 19.288) e respondendo 3{,}3 vezes mais rápido (4{,}07\,s contra 13{,}47\,s por pergunta).
-  \item \textbf{O \textsc{SeCom} perde a liderança para o Nível de Turno com o segmentador aberto:} enquanto no artigo o \textsc{SeCom} com GPT-4 liderou com folga (29{,}94 contra 28{,}51 de ROUGE-L em MPNet), na reprodução aberta o Turn-Level superou ligeiramente o \textsc{SeCom} em ambos os recuperadores, atingindo 28{,}81 contra 28{,}05 em MPNet e 27{,}63 contra 26{,}38 em BM25. O segmentador local produziu blocos um pouco maiores, com 3{,}28 a 3{,}63 turnos frente a 2{,}77--2{,}87 do GPT-4, gerando divisões de tópico menos precisas. Esse comportamento é coerente com a própria Tabela~1 do artigo original, na qual o \textsc{SeCom} com segmentador Mistral-7B também já ficava abaixo do Turn-Level em ROUGE-L no \textit{Long-MT-Bench+} (26{,}94 contra 27{,}82), vencendo apenas na métrica paga baseada em GPT-4. Nota-se ainda que o BLEU local ficou menor em todos os métodos porque o Mistral-7B no formato de diálogo tende a dar respostas mais explicativas que as referências curtas da base, penalizando a métrica lexical mesmo com alto BERTScore próximo a 88\%.
+  \item \textbf{Turn-Level superou o \textsc{SeCom} localmente, mas sem comparação direta com o artigo:} na execução local, o Turn-Level obteve notas ligeiramente maiores que o \textsc{SeCom} em ambos os recuperadores, com 28{,}81 contra 28{,}05 de ROUGE-L em MPNet e 27{,}63 contra 26{,}38 em BM25. Contudo, essa vantagem não pode ser comparada diretamente ao resultado do artigo: na maioria dos experimentos originais o gerador de respostas era o GPT-3.5-Turbo e, mesmo na Tabela~3 com Mistral-7B na geração, a segmentação continuou feita pelo GPT-4, produzindo blocos mais precisos (2{,}77 a 2{,}87 turnos contra 3{,}28 a 3{,}63 do Mistral-7B). Ainda assim, o resultado é coerente com a Tabela~1 do artigo, na qual o \textsc{SeCom} com segmentador Mistral-7B também ficou atrás do Turn-Level em ROUGE-L (26{,}94 contra 27{,}82), vencendo apenas na métrica paga em GPT-4. Nota-se ainda que o BLEU local ficou menor em todos os métodos porque o Mistral-7B tende a responder de forma mais explicativa que as referências curtas da base, penalizando a métrica lexical mesmo com BERTScore próximo a 88\%.
 \end{enumerate}
 
 \subsection{Estudo de Ablação da Compressão e Eficiência Computacional}
@@ -213,7 +215,7 @@ Session-Level (Com Compressão 75\%) & 8.45 & \textbf{15.94} & \textbf{23.49} & 
   \label{fig:ablation}
 \end{figure}
 
-Diferentemente do ganho reportado pelos autores, a compressão de 75\% trouxe melhora apenas no Nível de Sessão com MPNet, elevando o ROUGE-L em 0{,}25 ponto e o ROUGE-2 em 0{,}49 ponto, justamente onde os blocos são muito extensos, com cerca de 3{,}6 mil tokens, e ruidosos. Em blocos já curtos do \textsc{SeCom} e do Turn-Level, retirar 25\% das palavras causou leve queda, sobretudo no BM25 com redução de 0{,}99 ponto de ROUGE-L no \textsc{SeCom}, pois a busca por palavras-chave sofre quando termos técnicos de tarefas densas como cálculos, códigos e tabelas do \textit{Long-MT-Bench+} são descartados.
+Diferentemente do ganho reportado na Tabela~2 do artigo original — que também não permite comparação direta por utilizar GPT-3.5-Turbo na geração e GPT-4 na segmentação —, a compressão de 75\% trouxe melhora apenas no Nível de Sessão com MPNet, elevando o ROUGE-L em 0{,}25 ponto e o ROUGE-2 em 0{,}49 ponto, justamente onde os blocos são muito extensos, com cerca de 3{,}6 mil tokens, e ruidosos. Em blocos já curtos do \textsc{SeCom} e do Turn-Level, retirar 25\% das palavras causou leve queda, sobretudo no BM25 com redução de 0{,}99 ponto de ROUGE-L no \textsc{SeCom}, pois a busca por palavras-chave sofre quando termos técnicos de tarefas densas como cálculos, códigos e tabelas do \textit{Long-MT-Bench+} são descartados.
 
 A Tabela~\ref{tab:efficiency} resume o custo computacional medido localmente na RTX 3090. Toda a reprodução permaneceu abaixo de 5{,}1\,GB de RAM e 10{,}9\,GB de memória de vídeo, menos da metade da GPU, com pré-processamento rápido de 7{,}6 minutos para segmentar toda a base e 1{,}4 minutos para comprimi-la, além de resposta 3{,}3 vezes mais rápida no \textsc{SeCom} frente ao Histórico Completo.
 
@@ -243,11 +245,11 @@ Geração -- \textsc{SeCom} (MPNet) & 19{,}7 min & 4{,}07\,s & 5{,}0\,GB & 9{,}2
 % ==============================================================================
 \section{Conclusão e Análise de Reprodutibilidade}
 
-\textbf{Resposta ao Objetivo:} a superioridade do \textsc{SeCom} em cenário totalmente aberto se mantém apenas parcialmente. Por um lado, confirma-se com força que a recuperação granular, tanto no \textsc{SeCom} quanto no Nível de Turno, supera amplamente o Histórico Completo, com ganho de 4{,}05 pontos de ROUGE-L usando 95\% menos tokens e 3{,}3 vezes menos tempo, bem como o Nível de Sessão, com vantagem de 4{,}56 pontos em MPNet. Por outro lado, ao substituir o GPT-4 pelo Mistral-7B aberto na segmentação e avaliar sem a métrica paga, o \textsc{SeCom} não superou o Nível de Turno, que obteve os melhores resultados locais; além disso, a compressão de 75\% ajudou apenas unidades muito longas sob busca semântica.
+\textbf{Resposta ao Objetivo:} no cenário local sem modelos pagos, a superioridade do \textsc{SeCom} confirmou-se apenas parcialmente. Por um lado, a recuperação granular, tanto no \textsc{SeCom} quanto no Nível de Turno, superou amplamente o Histórico Completo, com ganho de 4{,}05 pontos de ROUGE-L usando 95\% menos tokens e 3{,}3 vezes menos tempo, bem como o Nível de Sessão, com vantagem de 4{,}56 pontos em MPNet. Por outro lado, o Nível de Turno acabou se saindo melhor do que o \textsc{SeCom} nas métricas avaliadas, e a compressão de 75\% ajudou apenas unidades muito longas sob busca semântica. Contudo, essa constatação não constitui uma comparação direta com o artigo original: na maior parte dos experimentos dos autores o modelo gerador de respostas era sempre o GPT-3.5-Turbo e, mesmo no caso em que o Mistral-7B atuou como gerador de respostas, o segmentador continuou sendo o GPT-4. Como ambos os cenários utilizam combinações diferentes de modelos na segmentação e na geração, não é possível compará-los diretamente.
 
-\textbf{Análise de Reprodutibilidade -- Facilidade e O Que Funcionou:} reproduzir o trabalho teve dificuldade moderada. O código e a base \textit{Long-MT-Bench+} são públicos, mas o repositório original não executa diretamente sem uma chave paga da OpenAI e exigiu as quatro adaptações simples descritas na Seção~2.2, disponibilizadas em nosso repositório da reprodução\footnote{Repositório da reprodução: \url{https://github.com/lucasemmanuelsa/SeCom-fork} (branch \texttt{repro/local-block-a}).}. Após essas correções, o fluxo funcionou de maneira estável: os métodos de referência calibraram quase perfeitamente com a Tabela~3 original, a quantização em 4 bits viabilizou toda a execução em uma única GPU comum com folga de memória, e o segmentador aberto alcançou 98{,}15\% de segmentações bem estruturadas.
+\textbf{Análise de Reprodutibilidade -- Facilidade e O Que Funcionou:} reproduzir o trabalho teve dificuldade moderada. O código e a base \textit{Long-MT-Bench+} são públicos, mas o repositório original não executa diretamente sem uma chave paga da OpenAI e exigiu as quatro adaptações simples descritas na Seção~2.2, disponibilizadas em nosso repositório da reprodução\footnote{Repositório da reprodução: \url{https://github.com/lucasemmanuelsa/SeCom-fork}, branch~\texttt{repro/local-block-a}.}. Após essas correções, o fluxo funcionou de maneira estável: os métodos de referência calibraram quase perfeitamente com a Tabela~3 original, a quantização em 4 bits viabilizou toda a execução em uma única GPU comum com folga de memória, e o segmentador aberto alcançou 98{,}15\% de segmentações bem estruturadas.
 
-\textbf{Limitações que Impediram uma Reprodução Totalmente Idêntica:} três fatores restringiram a equivalência exata com o artigo original. O primeiro é a dependência de modelos comerciais pagos, uma vez que quase todas as tabelas do artigo empregam GPT-4 na segmentação e GPT-3.5-Turbo na geração. O segundo é o uso de uma métrica proprietária principal baseada em notas atribuídas pelo GPT-4, substituída aqui por BLEU, ROUGE e BERTScore. O terceiro é a ausência de artefatos prontos no repositório oficial, que não disponibiliza o segmentador leve em RoBERTa treinado, os concorrentes baseados em resumo nem os scripts preparados para a base \textit{LOCOMO}. Conclui-se que a proposta do \textsc{SeCom} é sólida em eficiência e conceito, mas que o ganho específico da segmentação automática sobre o Nível de Turno depende fortemente da qualidade do modelo segmentador empregado.
+\textbf{Limitações que Impediram uma Reprodução Totalmente Idêntica:} três fatores restringiram a equivalência exata com o artigo original. O primeiro é a dependência de modelos comerciais pagos, uma vez que o artigo utiliza GPT-3.5-Turbo na geração em quase todas as tabelas e mantém o GPT-4 na segmentação mesmo quando troca o gerador pelo Mistral-7B. O segundo é o uso de uma métrica proprietária principal baseada em notas atribuídas pelo GPT-4, substituída aqui por BLEU, ROUGE e BERTScore. O terceiro é a ausência de artefatos prontos no repositório oficial, que não disponibiliza o segmentador leve em RoBERTa treinado, os concorrentes baseados em resumo nem os scripts preparados para a base \textit{LOCOMO}. Conclui-se que a proposta do \textsc{SeCom} é sólida em eficiência e conceito, mas que o ganho específico da segmentação automática sobre o Nível de Turno depende fortemente da qualidade do modelo segmentador empregado.
 
 % ==============================================================================
 % REFERÊNCIA (APENAS O ARTIGO UTILIZADO)
